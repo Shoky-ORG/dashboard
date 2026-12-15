@@ -16,10 +16,10 @@ export const Toast: React.FC<ToastProps> = ({ message, type = 'info', onClose })
   };
 
   return (
-    <div className={`shoky-toast toast-${type}`}>
+    <div role={type === 'error' ? 'alert' : 'status'} className={`shoky-toast toast-${type}`}>
       {icons[type]}
       <span className="toast-msg">{message}</span>
-      <button className="toast-close" onClick={onClose}>
+      <button aria-label="Dismiss message" className="toast-close" onClick={onClose}>
         <X size={16} />
       </button>
     </div>

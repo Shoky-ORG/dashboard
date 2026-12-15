@@ -23,6 +23,9 @@ export const App: React.FC = () => {
         {/* Public Auth Routes */}
         <Route path="/login" element={<LoginPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/activate" element={<ForgotPasswordPage activation />} />
+        <Route path="/set-password" element={<ResetPasswordPage activation />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/reset-password/:sessionId" element={<ResetPasswordPage />} />
 
         {/* Protected Dashboard Shell Routes */}
@@ -36,8 +39,8 @@ export const App: React.FC = () => {
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/courses" element={<CoursesListPage />} />
           <Route path="/courses/:id" element={<CourseDetailsPage />} />
-          <Route path="/users" element={<UsersListPage />} />
-          <Route path="/student-profiles" element={<StudentProfilesPage />} />
+          <Route path="/users" element={<ProtectedRoute action="users.view"><UsersListPage /></ProtectedRoute>} />
+          <Route path="/student-profiles" element={<ProtectedRoute action="students.view_all_profiles"><StudentProfilesPage /></ProtectedRoute>} />
           <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/profile" element={<ProfilePage />} />
         </Route>

@@ -18,13 +18,8 @@ export interface UpdateChapterParams {
 
 export const chaptersApi = {
   getChapters: async (courseId: number): Promise<Chapter[]> => {
-    try {
-      const res = await apiClient.get<ApiResponse<any>>(`/courses/${courseId}/chapters`);
-      return normalizeArrayResponse<Chapter>(res.data?.data || res.data);
-    } catch (e) {
-      console.warn(`Failed to fetch chapters for course ${courseId}:`, e);
-      return [];
-    }
+    const res = await apiClient.get<ApiResponse<any>>(`/courses/${courseId}/chapters`);
+    return normalizeArrayResponse<Chapter>(res.data.data);
   },
 
   getChapterById: async (courseId: number, id: number): Promise<Chapter> => {

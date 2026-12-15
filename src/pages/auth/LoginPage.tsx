@@ -42,8 +42,8 @@ export const LoginPage: React.FC = () => {
           <div className="brand-badge">
             <ShieldCheck size={28} />
           </div>
-          <h2 className="login-title">Shoky LMS Staff Portal</h2>
-          <p className="login-subtitle">Higher Technological Institute Management Dashboard</p>
+          <h2 className="login-title">Staff sign in</h2>
+          <p className="login-subtitle">Higher Technological Institute</p>
         </div>
 
         {error && (
@@ -92,7 +92,7 @@ export const LoginPage: React.FC = () => {
         </form>
 
         <div className="login-footer">
-          <p>Protected System — Staff Credentials Only</p>
+          <Link to="/activate">Activate your staff account</Link>
         </div>
       </div>
     </div>

@@ -57,6 +57,8 @@ export const FileUploader: React.FC<FileUploaderProps> = ({
           onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
           onDragLeave={() => setIsDragOver(false)}
           onDrop={handleDrop}
+          role="button" tabIndex={0} aria-label={label}
+          onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInputRef.current?.click(); } }}
           onClick={() => fileInputRef.current?.click()}
         >
           <input

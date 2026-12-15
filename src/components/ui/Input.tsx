@@ -20,7 +20,8 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(({
   id,
   ...props
 }, ref) => {
-  const inputId = id || (label ? label.toLowerCase().replace(/\s+/g, '-') : undefined);
+  const generatedId = React.useId();
+  const inputId = id || generatedId;
 
   return (
     <div className={clsx('shoky-input-group', error && 'has-error', className)}>
@@ -30,15 +31,17 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(({
         <input
           ref={ref}
           id={inputId}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error || helperText ? inputId + '-hint' : undefined}
           className={clsx('shoky-input', leftIcon && 'has-left-icon', rightIcon && 'has-right-icon')}
           {...props}
         />
         {rightIcon && <span className="input-icon right">{rightIcon}</span>}
       </div>
       {error ? (
-        <span className="input-error-msg">{error}</span>
+        <span id={inputId + '-hint'} className="input-error-msg">{error}</span>
       ) : helperText ? (
-        <span className="input-helper-msg">{helperText}</span>
+        <span id={inputId + '-hint'} className="input-helper-msg">{helperText}</span>
       ) : null}
     </div>
   );

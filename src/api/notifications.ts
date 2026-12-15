@@ -1,5 +1,6 @@
 import { apiClient } from './client';
-import { ApiResponse, NotificationType, NotificationTargetType } from '@/types/api';
+import { ApiResponse, Notification, NotificationType, NotificationTargetType } from '@/types/api';
+import { normalizePaginatedResponse } from '@/utils/pagination';
 
 export interface SendNotificationParams {
   title: string;
@@ -7,27 +8,21 @@ export interface SendNotificationParams {
   type: NotificationType;
   target_type: NotificationTargetType;
   course_id?: number;
-  studentNumbers?: string[]; // mapped to user_ids for backend
+  student_numbers?: string[];
+  from_student_number?: number;
+  to_student_number?: number;
 }
 
 export const notificationsApi = {
-  sendNotification: async (params: SendNotificationParams): Promise<void> => {
-    const payload = {
-      title: params.title,
-      message: params.message,
-      type: params.type,
-      target_type: params.target_type,
-      course_id: params.course_id,
-      user_ids: params.studentNumbers, // maps student numbers array
-    };
-    await apiClient.post('/notifications', payload);
+  async list(page: number, signal: AbortSignal) {
+    const {data} = await apiClient.get<ApiResponse<Notification[]>>('/notifications', {params: {page, limit: 10}, signal});
+    return normalizePaginatedResponse<Notification>(data.data, data.meta);
   },
-
-  markRead: async (id: number): Promise<void> => {
-    await apiClient.patch(`/notifications/${id}/read`);
+  async latest(signal: AbortSignal) {
+    const {data} = await apiClient.get<ApiResponse<Notification | null>>('/notifications/latest', {signal});
+    return data.data;
   },
-
-  markAllRead: async (): Promise<void> => {
-    await apiClient.patch('/notifications/read-all');
-  },
+  async sendNotification(params: SendNotificationParams) { await apiClient.post('/notifications', params); },
+  async markRead(id: number) { await apiClient.patch(`/notifications/${id}/read`); },
+  async markAllRead() { await apiClient.patch('/notifications/read-all'); },
 };

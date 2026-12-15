@@ -44,18 +44,15 @@ export const authApi = {
     await apiClient.post(`/auth/reset-password/${sessionId}`, { password, confirmPassword });
   },
 
-  createAdmin: async (params: CreateStaffParams): Promise<User> => {
-    const res = await apiClient.post<ApiResponse<User>>('/auth/create-admin', params);
-    return res.data.data;
+  createAdmin: async (params: CreateStaffParams): Promise<void> => {
+    await apiClient.post('/auth/create-admin', params);
   },
 
-  createDoctor: async (params: CreateStaffParams): Promise<User> => {
-    const res = await apiClient.post<ApiResponse<User>>('/auth/create-doctor', params);
-    return res.data.data;
+  createDoctor: async (params: CreateStaffParams): Promise<void> => {
+    await apiClient.post('/auth/create-doctor', params);
   },
 
-  createTa: async (params: CreateStaffParams): Promise<User> => {
-    const res = await apiClient.post<ApiResponse<User>>('/auth/create-ta', params);
-    return res.data.data;
+  createTa: async (params: CreateStaffParams): Promise<void> => {
+    await apiClient.post('/auth/create-ta', params);
   },
 };

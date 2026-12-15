@@ -67,8 +67,8 @@ export const ProfilePage: React.FC = () => {
       {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
 
       <div>
-        <h2 style={{ fontSize: '24px', fontWeight: 700, color: '#EAF0FF' }}>Staff Profile & Security</h2>
-        <p style={{ fontSize: '13px', color: '#9AA6C3', marginTop: '2px' }}>
+        <h2 style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-primary)' }}>Staff Profile & Security</h2>
+        <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '2px' }}>
           Manage your personal information and account security credentials
         </p>
       </div>
@@ -137,7 +137,7 @@ export const ProfilePage: React.FC = () => {
               label="New Password"
               type="password"
               placeholder="••••••••••••"
-              value={newPassword}
+              minLength={8} value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               leftIcon={<Lock size={18} />}
               required

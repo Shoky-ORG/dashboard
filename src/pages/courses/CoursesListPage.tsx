@@ -45,7 +45,9 @@ export const CoursesListPage: React.FC = () => {
   const [formIsActive, setFormIsActive] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const requestNumber = React.useRef(0);
   const fetchCourses = useCallback(async (page: number = 1) => {
+    const request = ++requestNumber.current;
     setIsLoading(true);
     try {
       const res = await coursesApi.getCourses({
@@ -54,17 +56,20 @@ export const CoursesListPage: React.FC = () => {
         search: search.trim() || undefined,
         department: departmentFilter || undefined,
       });
+      if (request !== requestNumber.current) return;
       setCourses(res.items);
       setPagination(res.pagination);
     } catch (err: any) {
+      if (request !== requestNumber.current) return;
       setToast({ message: typeof err === 'string' ? err : 'Failed to fetch courses', type: 'error' });
     } finally {
-      setIsLoading(false);
+      if (request === requestNumber.current) setIsLoading(false);
     }
   }, [search, departmentFilter]);
 
   useEffect(() => {
     fetchCourses(1);
+    return () => { requestNumber.current++; };
   }, [fetchCourses]);
 
   const handleOpenCreateModal = () => {
@@ -81,7 +86,10 @@ export const CoursesListPage: React.FC = () => {
     setIsModalOpen(true);
   };
 
-  const handleOpenEditModal = (course: Course) => {
+  const handleOpenEditModal = async (row: Course) => {
+    let course: Course;
+    try { course = await coursesApi.getCourseById(row.id); }
+    catch(error) { setToast({message:String(error),type:'error'}); return; }
     setEditingCourse(course);
     setFormCode(course.code);
     setFormTitleAr(course.title_ar);
@@ -217,7 +225,7 @@ export const CoursesListPage: React.FC = () => {
 
           <PermissionGate action="courses.update" context={{ course: row }}>
             <Button
-              variant="ghost"
+              aria-label="Edit " variant="ghost"
               size="sm"
               onClick={() => handleOpenEditModal(row)}
               leftIcon={<Edit2 size={14} />}
@@ -226,7 +234,7 @@ export const CoursesListPage: React.FC = () => {
 
           <PermissionGate action="courses.delete" context={{ course: row }}>
             <Button
-              variant="danger"
+              aria-label="Delete course" variant="danger"
               size="sm"
               onClick={() => handleDeleteCourse(row.id, row.code)}
               leftIcon={<Trash2 size={14} />}
@@ -317,8 +325,8 @@ export const CoursesListPage: React.FC = () => {
             />
 
             <div className="shoky-input-group">
-              <label className="input-label">Academic Department *</label>
-              <select
+              <label htmlFor="academic-department" className="input-label">Academic Department *</label>
+              <select id="academic-department"
                 className="shoky-input"
                 value={formDepartment}
                 onChange={(e) => setFormDepartment(e.target.value as Department)}
@@ -357,8 +365,8 @@ export const CoursesListPage: React.FC = () => {
             />
 
             <div className="shoky-input-group">
-              <label className="input-label">Academic Year *</label>
-              <select
+              <label htmlFor="academic-year" className="input-label">Academic Year *</label>
+              <select id="academic-year"
                 className="shoky-input"
                 value={formAcademicYear}
                 onChange={(e) => setFormAcademicYear(e.target.value)}
@@ -371,8 +379,8 @@ export const CoursesListPage: React.FC = () => {
             </div>
 
             <div className="shoky-input-group">
-              <label className="input-label">Semester *</label>
-              <select
+              <label htmlFor="semester" className="input-label">Semester *</label>
+              <select id="semester"
                 className="shoky-input"
                 value={formSemester}
                 onChange={(e) => setFormSemester(e.target.value)}
@@ -384,8 +392,8 @@ export const CoursesListPage: React.FC = () => {
           </div>
 
           <div className="shoky-input-group">
-            <label className="input-label">Course Status</label>
-            <select
+            <label htmlFor="course-status" className="input-label">Course Status</label>
+            <select id="course-status"
               className="shoky-input"
               value={formIsActive ? 'active' : 'inactive'}
               onChange={(e) => setFormIsActive(e.target.value === 'active')}
@@ -396,8 +404,8 @@ export const CoursesListPage: React.FC = () => {
           </div>
 
           <div className="shoky-input-group">
-            <label className="input-label">Course Description (Optional)</label>
-            <textarea
+            <label htmlFor="course-description-optional" className="input-label">Course Description (Optional)</label>
+            <textarea id="course-description-optional"
               className="shoky-input"
               rows={3}
               style={{ height: 'auto', paddingTop: '8px' }}

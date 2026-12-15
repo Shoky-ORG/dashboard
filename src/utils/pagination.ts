@@ -9,6 +9,7 @@ export function normalizeArrayResponse<T>(data: any): T[] {
   if (Array.isArray(data)) return data;
 
   if (typeof data === 'object') {
+    if (Array.isArray(data.results)) return data.results;
     if (Array.isArray(data.chapters)) return data.chapters;
     if (Array.isArray(data.items)) return data.items;
     if (Array.isArray(data.materials)) return data.materials;
@@ -18,26 +19,12 @@ export function normalizeArrayResponse<T>(data: any): T[] {
     if (Array.isArray(data.courses)) return data.courses;
     if (Array.isArray(data.data)) return normalizeArrayResponse<T>(data.data);
 
-    // If data is an indexed object like { "0": {...}, "1": {...} }
-    const values = Object.values(data);
-    if (
-      values.length > 0 &&
-      values.every(
-        (v) =>
-          v &&
-          typeof v === 'object' &&
-          ('id' in (v as any) ||
-            'chapter_number' in (v as any) ||
-            'user_id' in (v as any) ||
-            'code' in (v as any) ||
-            'title' in (v as any) ||
-            'title_ar' in (v as any))
-      )
-    ) {
-      return values as T[];
+    const entries = Object.entries(data);
+    if (entries.length && entries.every(([key,value]) => /^\d+$/.test(key) && value !== null && typeof value === 'object')) {
+      return Object.values(data) as T[];
     }
   }
-  return [];
+  throw new Error('The API returned an unexpected list format.');
 }
 
 /**
@@ -67,4 +54,20 @@ export function normalizePaginatedResponse<T>(data: any, meta?: any): PaginatedR
     items,
     pagination,
   };
+}
+
+// Some HTI directories expose only page and limit. Fetch further pages only when
+// an operation needs the entire matching set, such as a local directory search.
+export async function allPages<T>(fetchPage: (page: number) => Promise<PaginatedResponse<T>>) {
+  const first = await fetchPage(1);
+  const rows = [...first.items];
+  for (let page = 2; page <= first.pagination.totalPages; page++) {
+    rows.push(...(await fetchPage(page)).items);
+  }
+  return rows;
+}
+
+export function pageOf<T>(rows: T[], page: number, limit: number): PaginatedResponse<T> {
+  return {items: rows.slice((page - 1) * limit, page * limit),
+    pagination: {page, limit, total: rows.length, totalPages: Math.ceil(rows.length / limit)}};
 }

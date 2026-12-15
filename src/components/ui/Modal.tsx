@@ -21,31 +21,26 @@ export const Modal: React.FC<ModalProps> = ({
   footer,
   size = 'md',
 }) => {
+  const dialog = React.useRef<HTMLDialogElement>(null);
+  const heading = React.useId();
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    if (isOpen) {
-      document.body.style.overflow = 'hidden';
-      window.addEventListener('keydown', handleKeyDown);
-    }
-    return () => {
-      document.body.style.overflow = 'unset';
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen, onClose]);
+    const node = dialog.current;
+    if (!isOpen || !node) return;
+    node.showModal();
+    return () => node.close();
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <dialog ref={dialog} aria-labelledby={heading} className="modal-backdrop" onCancel={onClose} onClick={e=>{if(e.target === e.currentTarget) onClose();}}>
       <div
         className={`modal-container modal-${size}`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-header">
           <div>
-            <h3 className="modal-title">{title}</h3>
+            <h3 id={heading} className="modal-title">{title}</h3>
             {subtitle && <p className="modal-subtitle">{subtitle}</p>}
           </div>
           <button className="modal-close-btn" onClick={onClose} aria-label="Close modal">
@@ -57,6 +52,6 @@ export const Modal: React.FC<ModalProps> = ({
 
         {footer && <div className="modal-footer">{footer}</div>}
       </div>
-    </div>
+    </dialog>
   );
 };

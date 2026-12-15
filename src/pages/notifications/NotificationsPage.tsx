@@ -1,14 +1,21 @@
-import React, { useState, useEffect } from 'react';
+import { Inbox } from './Inbox';
+import { useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '@/auth/AuthContext';
+import { can } from '@/auth/permissions';
+import React, { useState } from 'react';
 import { notificationsApi, SendNotificationParams } from '@/api/notifications';
-import { coursesApi } from '@/api/courses';
-import { Course, NotificationType, NotificationTargetType } from '@/types/api';
+import { NotificationType, NotificationTargetType } from '@/types/api';
 import { Card, CardHeader, CardBody } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Toast } from '@/components/ui/Toast';
-import { Bell, Send, CheckCircle2 } from 'lucide-react';
+import { Send } from 'lucide-react';
 
 export const NotificationsPage: React.FC = () => {
+  const {user} = useAuth();
+  const cache = useQueryClient();
+  const [first,setFirst] = useState('');
+  const [last,setLast] = useState('');
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const [type, setType] = useState<NotificationType>('general');
@@ -16,17 +23,12 @@ export const NotificationsPage: React.FC = () => {
   const [courseId, setCourseId] = useState<string>('');
   const [studentNumbersInput, setStudentNumbersInput] = useState('');
 
-  const [courses, setCourses] = useState<Course[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
-  useEffect(() => {
-    coursesApi.getCourses({ limit: 100 }).then((res) => setCourses(res.items || [])).catch(() => {});
-  }, []);
-
   const handleSendNotification = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title || !message) {
+    if (!title.trim() || !message.trim()) {
       setToast({ message: 'Notification Title and Message are required.', type: 'error' });
       return;
     }
@@ -35,6 +37,9 @@ export const NotificationsPage: React.FC = () => {
       ? studentNumbersInput.split(',').map((s) => s.trim()).filter(Boolean)
       : undefined;
 
+    if (targetType === 'specific_users' && (!parsedStudentNumbers?.length || parsedStudentNumbers.length > 500)) {
+      setToast({message:'Enter between 1 and 500 student numbers.',type:'error'}); return;
+    }
     setIsSubmitting(true);
     try {
       const payload: SendNotificationParams = {
@@ -42,12 +47,15 @@ export const NotificationsPage: React.FC = () => {
         message,
         type,
         target_type: targetType,
-        course_id: courseId ? Number(courseId) : undefined,
-        studentNumbers: parsedStudentNumbers,
+        course_id: targetType === 'course_specific' ? Number(courseId) : undefined,
+        student_numbers: targetType === 'specific_users' ? parsedStudentNumbers : undefined,
+        from_student_number: targetType === 'student_range' ? Number(first) : undefined,
+        to_student_number: targetType === 'student_range' ? Number(last) : undefined,
       };
 
       await notificationsApi.sendNotification(payload);
-      setToast({ message: 'Push notification broadcasted successfully!', type: 'success' });
+      await cache.invalidateQueries({queryKey:['notifications']});
+      setToast({ message: 'Notification sent.', type: 'success' });
       setTitle('');
       setMessage('');
       setStudentNumbersInput('');
@@ -62,14 +70,9 @@ export const NotificationsPage: React.FC = () => {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px', maxWidth: '800px', margin: '0 auto' }}>
       {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
 
-      <div>
-        <h2 style={{ fontSize: '24px', fontWeight: 700, color: '#EAF0FF' }}>Push Notification Dispatcher</h2>
-        <p style={{ fontSize: '13px', color: '#9AA6C3', marginTop: '2px' }}>
-          Broadcast announcements and updates to students and staff mobile devices
-        </p>
-      </div>
-
-      <Card>
+      <h2>Notifications</h2>
+      <Inbox />
+      {can('notifications.send', {user}) && <Card>
         <CardHeader title="Broadcast New Notification" subtitle="Configure notification content, target audience, and type" />
         <CardBody>
           <form onSubmit={handleSendNotification} className="modal-form-stack">
@@ -82,8 +85,8 @@ export const NotificationsPage: React.FC = () => {
             />
 
             <div className="shoky-input-group">
-              <label className="input-label">Message Content</label>
-              <textarea
+              <label htmlFor="message-content" className="input-label">Message Content</label>
+              <textarea id="message-content"
                 className="shoky-input"
                 rows={4}
                 style={{ height: 'auto', paddingTop: '8px' }}
@@ -96,8 +99,8 @@ export const NotificationsPage: React.FC = () => {
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
               <div className="shoky-input-group">
-                <label className="input-label">Notification Type</label>
-                <select
+                <label htmlFor="notification-type" className="input-label">Notification Type</label>
+                <select id="notification-type"
                   className="shoky-input"
                   value={type}
                   onChange={(e) => setType(e.target.value as NotificationType)}
@@ -112,38 +115,28 @@ export const NotificationsPage: React.FC = () => {
               </div>
 
               <div className="shoky-input-group">
-                <label className="input-label">Target Audience</label>
-                <select
+                <label htmlFor="target-audience" className="input-label">Target Audience</label>
+                <select id="target-audience"
                   className="shoky-input"
                   value={targetType}
                   onChange={(e) => setTargetType(e.target.value as NotificationTargetType)}
                 >
                   <option value="all">All System Users</option>
                   <option value="course_specific">Enrolled Course Students</option>
+                  <option value="student_range">Student number range</option>
                   <option value="specific_users">Specific Student Numbers</option>
                 </select>
               </div>
             </div>
 
             {targetType === 'course_specific' && (
-              <div className="shoky-input-group">
-                <label className="input-label">Select Course</label>
-                <select
-                  className="shoky-input"
-                  value={courseId}
-                  onChange={(e) => setCourseId(e.target.value)}
-                  required
-                >
-                  <option value="">-- Choose Course --</option>
-                  {courses.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.code} - {c.title_ar}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <Input label="Course ID" type="number" min={1} value={courseId} onChange={e=>setCourseId(e.target.value)} required />
             )}
 
+            {targetType === 'student_range' && <>
+              <Input label="First student number" type="number" min={1} value={first} onChange={e=>setFirst(e.target.value)} required />
+              <Input label="Last student number" type="number" min={Number(first)||1} value={last} onChange={e=>setLast(e.target.value)} required />
+            </>}
             {targetType === 'specific_users' && (
               <Input
                 label="Student Numbers (Comma-Separated)"
@@ -162,7 +155,7 @@ export const NotificationsPage: React.FC = () => {
             </div>
           </form>
         </CardBody>
-      </Card>
+      </Card>}
     </div>
   );
 };

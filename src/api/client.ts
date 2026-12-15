@@ -1,112 +1,63 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { ApiResponse } from '@/types/api';
 
-const API_BASE_URL = 'https://v1.apishoky.tech/api/v1';
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/$/, '');
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
+  timeout: 20000,
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
-let isRefreshing = false;
-let failedQueue: Array<{
-  resolve: (value?: unknown) => void;
-  reject: (reason?: any) => void;
-}> = [];
+const pendingRefresh = new Map<string, Promise<string>>();
 
-const processQueue = (error: AxiosError | null, token: string | null = null) => {
-  failedQueue.forEach((promise) => {
-    if (error) {
-      promise.reject(error);
-    } else {
-      promise.resolve(token);
-    }
-  });
+async function refreshAccessToken(refreshToken: string) {
+  const { data } = await axios.post<ApiResponse<{accessToken: string}>>(
+    API_BASE_URL + '/auth/refresh-token', {refreshToken}, {timeout: 20000}
+  );
+  if (localStorage.getItem('shoky_refresh_token') !== refreshToken) throw new Error('Session changed.');
+  if (!data.data?.accessToken) throw new Error('The server did not return an access token.');
+  localStorage.setItem('shoky_access_token', data.data.accessToken);
+  return data.data.accessToken;
+}
 
-  failedQueue = [];
-};
+type SessionRequest = InternalAxiosRequestConfig & {sessionKey?: string | null; retried?: boolean};
 
-// Request Interceptor: Attach Access Token
-apiClient.interceptors.request.use(
-  (config: InternalAxiosRequestConfig) => {
-    const accessToken = localStorage.getItem('shoky_access_token');
-    if (accessToken && config.headers) {
-      config.headers.Authorization = `Bearer ${accessToken}`;
-    }
-    return config;
-  },
-  (error) => Promise.reject(error)
-);
+apiClient.interceptors.request.use((config: SessionRequest) => {
+  config.sessionKey = localStorage.getItem('shoky_refresh_token');
+  const access = localStorage.getItem('shoky_access_token');
+  if (access) config.headers.Authorization = 'Bearer ' + access;
+  return config;
+});
 
-// Response Interceptor: Token Refresh & Error Normalization
-apiClient.interceptors.response.use(
-  (response) => response,
-  async (error: AxiosError<ApiResponse<any>>) => {
-    const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
-
-    // Avoid infinite loop on auth endpoints
-    const isAuthEndpoint = originalRequest.url?.includes('/auth/login') || originalRequest.url?.includes('/auth/refresh-token');
-
-    if (error.response?.status === 401 && !originalRequest._retry && !isAuthEndpoint) {
-      if (isRefreshing) {
-        return new Promise((resolve, reject) => {
-          failedQueue.push({ resolve, reject });
-        })
-          .then((token) => {
-            if (originalRequest.headers) {
-              originalRequest.headers.Authorization = `Bearer ${token}`;
-            }
-            return apiClient(originalRequest);
-          })
-          .catch((err) => Promise.reject(err));
-      }
-
-      originalRequest._retry = true;
-      isRefreshing = true;
-
-      const refreshToken = localStorage.getItem('shoky_refresh_token');
-
-      if (!refreshToken) {
-        isRefreshing = false;
-        handleLogout();
-        return Promise.reject(error);
-      }
-
-      try {
-        const refreshResponse = await axios.post<ApiResponse<{ accessToken: string }>>(
-          `${API_BASE_URL}/auth/refresh-token`,
-          { refreshToken }
-        );
-
-        const newAccessToken = refreshResponse.data.data?.accessToken;
-
-        if (newAccessToken) {
-          localStorage.setItem('shoky_access_token', newAccessToken);
-          apiClient.defaults.headers.common['Authorization'] = `Bearer ${newAccessToken}`;
-          
-          processQueue(null, newAccessToken);
-
-          if (originalRequest.headers) {
-            originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
-          }
-          return apiClient(originalRequest);
-        } else {
-          throw new Error('Refresh failed: No token returned');
-        }
-      } catch (refreshErr) {
-        processQueue(refreshErr as AxiosError, null);
-        handleLogout();
-        return Promise.reject(refreshErr);
-      } finally {
-        isRefreshing = false;
-      }
-    }
-
+apiClient.interceptors.response.use(response => response, async (error: AxiosError) => {
+  const config = error.config as SessionRequest | undefined;
+  if (!config || config.retried || error.response?.status !== 401 || config.url === '/auth/login') {
     return Promise.reject(extractApiErrorMessage(error));
   }
-);
+  const session = config.sessionKey;
+  if (!session || session !== localStorage.getItem('shoky_refresh_token')) {
+    return Promise.reject(extractApiErrorMessage(error));
+  }
+  config.retried = true;
+  if (config.headers.Authorization === 'Bearer ' + localStorage.getItem('shoky_access_token')) {
+    let refresh = pendingRefresh.get(session);
+    if (!refresh) {
+      refresh = refreshAccessToken(session).finally(() => pendingRefresh.delete(session));
+      pendingRefresh.set(session, refresh);
+    }
+    try { await refresh; }
+    catch (failure) {
+      if (axios.isAxiosError(failure) && [400,401,403].includes(failure.response?.status ?? 0)
+          && session === localStorage.getItem('shoky_refresh_token')) handleLogout();
+      return Promise.reject(extractApiErrorMessage(failure));
+    }
+  }
+  if (session !== localStorage.getItem('shoky_refresh_token')) return Promise.reject('Session changed.');
+  return apiClient(config);
+});
 
 export function handleLogout() {
   localStorage.removeItem('shoky_access_token');

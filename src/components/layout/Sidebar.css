@@ -180,3 +180,4 @@
     display: flex;
   }
 }
+@media (max-width:1024px) { .shoky-sidebar:not(.open) { visibility:hidden; } }

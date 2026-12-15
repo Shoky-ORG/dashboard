@@ -4,9 +4,7 @@
   align-items: center;
   justify-content: center;
   background-color: var(--bg-primary);
-  background-image: 
-    radial-gradient(circle at 20% 20%, rgba(155, 224, 70, 0.08) 0%, transparent 40%),
-    radial-gradient(circle at 80% 80%, rgba(45, 91, 255, 0.08) 0%, transparent 40%);
+
   padding: 24px;
 }
 

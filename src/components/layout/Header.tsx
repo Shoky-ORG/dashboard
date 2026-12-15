@@ -1,3 +1,7 @@
+import { Link } from 'react-router-dom';
+import { Bell } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { notificationsApi } from '@/api/notifications';
 import React from 'react';
 import { useAuth } from '@/auth/AuthContext';
 import { DepartmentBadge } from '@/components/ui/Badge';
@@ -9,9 +13,10 @@ export interface HeaderProps {
   title?: string;
 }
 
-export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, title = 'Staff Dashboard' }) => {
+export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, title = 'Academic workspace' }) => {
   const { user } = useAuth();
 
+  const latest = useQuery({queryKey:['notifications','latest'],queryFn:({signal})=>notificationsApi.latest(signal)});
   return (
     <header className="shoky-header">
       <div className="header-left">
@@ -21,12 +26,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, title = 'Staff 
         <h1 className="header-title">{title}</h1>
       </div>
 
-      <div className="header-right">
-        <div className="api-status-badge">
-          <span className="pulse-dot" />
-          <span>v1.apishoky.tech</span>
-        </div>
-
+      <div className="header-right"><Link to="/notifications" aria-label="Notifications" className="inbox-link"><Bell size={19}/>{latest.data?.is_read === false && <span className="unread-indicator" />}</Link>
         {user?.department && (
           <DepartmentBadge department={user.department} size="md" />
         )}

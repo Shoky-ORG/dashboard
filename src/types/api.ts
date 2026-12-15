@@ -1,21 +1,5 @@
 export type RoleEnum = 'super_admin' | 'admin' | 'doctor' | 'ta' | 'student';
 
-export const ROLE_ID_MAP: Record<RoleEnum, number> = {
-  super_admin: 1,
-  admin: 2,
-  doctor: 3,
-  ta: 4,
-  student: 5,
-};
-
-export const ROLE_NAME_MAP: Record<number, RoleEnum> = {
-  1: 'super_admin',
-  2: 'admin',
-  3: 'doctor',
-  4: 'ta',
-  5: 'student',
-};
-
 export type Department = 'engineering' | 'computer_science' | 'business_administration';
 
 export type Track = 'AI' | 'CyberSecurity' | 'WebDevelopment' | 'Flutter' | 'UiUX';
@@ -44,11 +28,15 @@ export interface User {
   department?: Department;
   avatar_url?: string;
   isActive: boolean;
+  created_at?: string;
   createdAt?: string;
   updatedAt?: string;
+  enrolled_courses?: number;
+  completed_courses?: number;
 }
 
 export interface Course {
+  creator?: { id: number; name?: string };
   id: number;
   name?: string;
   code: string;
@@ -68,16 +56,20 @@ export interface Course {
 }
 
 export interface CourseInstructor {
-  id: number;
-  course_id: number;
+  name: string;
+  assigned_at?: string;
+  role_in_course: InstructorRole;
+  id?: number;
+  course_id?: number;
   user_id: number;
-  role: InstructorRole;
+  role?: InstructorRole;
   user?: User;
 }
 
 export interface Chapter {
+  creator?: { id: number | null };
   id: number;
-  course_id: number;
+  course_id?: number;
   chapter_number?: number;
   title_ar: string;
   title_en?: string;
@@ -90,7 +82,14 @@ export interface Chapter {
   materials?: Material[];
 }
 
+export interface MaterialUploader {
+  id: number;
+  name: string | null;
+  role_in_course: InstructorRole | null;
+}
+
 export interface Material {
+  uploader?: MaterialUploader;
   id: number;
   chapter_id?: number;
   title: string;
@@ -99,35 +98,58 @@ export interface Material {
   type?: MaterialType;
   file_url?: string;
   storage_url?: string;
+  file_size_bytes?: number | null;
+  reference_title?: string | null;
+  reference_author?: string | null;
+  reference_edition?: string | null;
+  reference_link?: string | null;
   external_link?: string;
-  reference_link?: string;
+  is_visible?: boolean;
   uploaded_at?: string;
+  updated_at?: string;
   created_at?: string;
 }
 
 export interface Assignment {
   id: number;
-  course_id: number;
+  course_id?: number;
   title: string;
-  description?: string;
-  due_date: string;
-  max_score: number;
+  description?: string | null;
   delivery_method: DeliveryMethod;
+  target_group?: string | null;
+  external_form_link?: string | null;
+  meeting_point?: string | null;
+  due_date?: string | null;
+  max_grade: number;
+  max_score?: number;
+  assignment_file_url?: string | null;
   external_link?: string;
   file_url?: string;
   is_active?: boolean;
   created_at?: string;
+  updated_at?: string;
+  course?: { id: number; title_ar?: string; title_en?: string };
+  creator?: { id: number; fullName?: string; username?: string };
 }
 
 export interface StudentProfile {
-  id: number;
+  id?: number;
   user_id: number;
   student_number: string;
   department: Department;
   track: Track;
-  gpa?: number;
+  enrollment_year?: number;
+  gpa?: number | null;
+  bio?: string | null;
   avatar_url?: string;
-  user?: User;
+  created_at?: string;
+  updated_at?: string;
+  user?: {
+    id: number;
+    fullName: string;
+    email?: string;
+    username?: string;
+  };
 }
 
 export interface Notification {
@@ -137,58 +159,17 @@ export interface Notification {
   type: NotificationType;
   target_type: NotificationTargetType;
   is_read?: boolean;
+  read_at?: string | null;
   created_at?: string;
+  created_by?: { id: number; name: string } | null;
 }
 
-export interface DashboardSuperAdmin {
-  total_users: number;
-  total_courses: number;
-  total_students: number;
-  total_doctors: number;
-  total_tas: number;
-  total_admins: number;
-  department_stats?: {
-    department: Department;
-    student_count: number;
-    doctor_count: number;
-    ta_count: number;
-    course_count: number;
-  }[];
-}
-
-export interface DashboardAdmin {
-  department: Department;
-  total_students: number;
-  total_doctors: number;
-  total_tas: number;
-  total_courses: number;
-  course_stats?: {
-    course_id: number;
-    course_code: string;
-    course_name: string;
-    student_count: number;
-  }[];
-}
-
-export interface DashboardDoctor {
-  active_courses: number;
-  total_students: number;
-  recent_assignments: number;
-  courses?: {
-    id: number;
-    code: string;
-    title_ar: string;
-    student_count: number;
-    assignment_count: number;
-  }[];
-}
-
-export interface DashboardTA {
-  assigned_courses_count: number;
-  total_chapters_count: number;
-  total_materials_count: number;
-  total_assignments_count: number;
-  courses: Course[];
+export interface AppVersionInfo {
+  version: string;
+  versionCode: number;
+  downloadUrl: string;
+  mandatory: boolean;
+  releaseNotes: string[];
 }
 
 export interface NormalizedPagination {

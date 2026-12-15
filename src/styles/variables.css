@@ -1,50 +1,50 @@
 :root {
-  /* Shoky Dark Space Color System */
-  --bg-primary: #0B1020;
-  --bg-secondary: #080C19;
+  /* HTI academic workspace Color System */
+  --bg-primary: #f4f6fa;
+  --bg-secondary: #edf1f6;
   
-  --surface-card: #121A2E;
-  --surface-elevated: #1A253E;
-  --surface-hover: #1E2D4A;
-  --surface-active: #25375A;
+  --surface-card: #fff;
+  --surface-elevated: #f8fafc;
+  --surface-hover: #edf2f7;
+  --surface-active: #dce7f4;
   
   /* Brand Accent Colors */
-  --primary: #9BE046;
-  --primary-hover: #86C737;
-  --primary-subtle: rgba(155, 224, 70, 0.12);
-  --primary-border: rgba(155, 224, 70, 0.3);
+  --primary: #214f86;
+  --primary-hover: #163b67;
+  --primary-subtle: #e8eff8;
+  --primary-border: #b9cde3;
   
-  --secondary: #2D5BFF;
-  --secondary-hover: #1F4BE5;
-  --secondary-subtle: rgba(45, 91, 255, 0.15);
+  --secondary: #146665;
+  --secondary-hover: #10504f;
+  --secondary-subtle: #e0f0ed;
 
   /* Functional Status Colors */
-  --success: #34C759;
+  --success: #216343;
   --success-subtle: rgba(52, 199, 89, 0.15);
   
-  --warning: #FF9500;
+  --warning: #885800;
   --warning-subtle: rgba(255, 149, 0, 0.15);
   
-  --danger: #FF4D6D;
+  --danger: #a62b3c;
   --danger-subtle: rgba(255, 77, 109, 0.15);
 
   /* Neutral Text Tokens */
-  --text-primary: #EAF0FF;
-  --text-secondary: #9AA6C3;
-  --text-muted: #6C7A9C;
-  --text-inverse: #0B1020;
+  --text-primary: #192d43;
+  --text-secondary: #40576d;
+  --text-muted: #53687b;
+  --text-inverse: #fff;
 
   /* Borders & Shadows */
-  --border-color: #26304A;
-  --border-focus: #2D5BFF;
-  --border-subtle: #1C263F;
-  --shadow-glow: 0 4px 20px rgba(155, 224, 70, 0.15);
-  --shadow-card: 0 8px 32px rgba(0, 0, 0, 0.36);
+  --border-color: #cdd7e0;
+  --border-focus: #2776bd;
+  --border-subtle: #dee5ec;
+  --shadow-glow: 0 2px 8px rgba(21,42,65,.09);
+  --shadow-card: 0 2px 6px rgba(21,42,65,.04);
 
   /* Geometry */
   --radius-sm: 8px;
-  --radius-btn: 10px;
-  --radius-card: 16px;
+  --radius-btn: 7px;
+  --radius-card: 12px;
   --radius-lg: 20px;
 
   /* Typography */

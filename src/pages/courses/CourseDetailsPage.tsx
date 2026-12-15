@@ -5,7 +5,8 @@ import { instructorsApi } from '@/api/instructors';
 import { chaptersApi, CreateChapterParams } from '@/api/chapters';
 import { materialsApi, CreateMaterialParams } from '@/api/materials';
 import { assignmentsApi, CreateAssignmentParams } from '@/api/assignments';
-import { enrollmentApi } from '@/api/enrollment';
+import { allPages } from '@/utils/pagination';
+import { EnrollmentRow, enrollmentApi } from '@/api/enrollment';
 import { usersApi } from '@/api/users';
 import {
   Course,
@@ -62,7 +63,7 @@ export const CourseDetailsPage: React.FC = () => {
   const [instructors, setInstructors] = useState<CourseInstructor[]>([]);
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
-  const [students, setStudents] = useState<StudentProfile[]>([]);
+  const [students, setStudents] = useState<EnrollmentRow[]>([]);
 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -92,6 +93,7 @@ export const CourseDetailsPage: React.FC = () => {
   const [materialLink, setMaterialLink] = useState('');
   const [materialFile, setMaterialFile] = useState<File | null>(null);
 
+  const [editingAssignment,setEditingAssignment] = useState<Assignment | null>(null);
   const [isAssignmentModalOpen, setIsAssignmentModalOpen] = useState(false);
   const [assignmentTitle, setAssignmentTitle] = useState('');
   const [assignmentDesc, setAssignmentDesc] = useState('');
@@ -103,6 +105,7 @@ export const CourseDetailsPage: React.FC = () => {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [staffUsers, setStaffUsers] = useState<User[]>([]);
+  const [confirmation, setConfirmation] = useState<{ title: string; message: string; action: () => Promise<void> } | null>(null);
 
   // Calculate instructor role in course for current user
   const safeInstructors = Array.isArray(instructors) ? instructors : [];
@@ -111,7 +114,7 @@ export const CourseDetailsPage: React.FC = () => {
   const safeStudents = Array.isArray(students) ? students : [];
 
   const isCourseInstructor = safeInstructors.some((inst) => inst?.user_id === currentUser?.id);
-  const currentInstructorRole = safeInstructors.find((inst) => inst?.user_id === currentUser?.id)?.role;
+  const currentInstructorRole = safeInstructors.find((inst) => inst?.user_id === currentUser?.id)?.role_in_course;
 
   const fetchCourseData = useCallback(async () => {
     if (!courseId) return;
@@ -120,9 +123,9 @@ export const CourseDetailsPage: React.FC = () => {
     try {
       const [cData, instData, chapData, assignData] = await Promise.all([
         coursesApi.getCourseById(courseId),
-        instructorsApi.getInstructors(courseId).catch(() => []),
-        chaptersApi.getChapters(courseId).catch(() => []),
-        assignmentsApi.getAssignments(courseId).catch(() => []),
+        instructorsApi.getInstructors(courseId),
+        chaptersApi.getChapters(courseId),
+        assignmentsApi.getAssignments(courseId),
       ]);
 
       const rawChapters = (Array.isArray(chapData) && chapData.length > 0)
@@ -138,26 +141,16 @@ export const CourseDetailsPage: React.FC = () => {
       const matMap: Record<number, Material[]> = {};
       for (const chap of rawChapters) {
         if (!chap?.id) continue;
-        try {
-          const mats = await materialsApi.getMaterials(courseId, chap.id);
-          matMap[chap.id] = mats;
-        } catch (e) {
-          matMap[chap.id] = [];
-        }
+        matMap[chap.id] = await materialsApi.getMaterials(courseId, chap.id);
       }
       setChapterMaterials(matMap);
 
       // Fetch enrolled students if permission allows
       if (can('students.view_course_students', { user: currentUser })) {
-        try {
-          const stRes = await enrollmentApi.getCourseStudents(courseId, { page: 1, limit: 100 });
-          setStudents(stRes.items || []);
-        } catch (e) {
-          // ignore student fetch failures if forbidden
-        }
+        setStudents(await allPages(page => enrollmentApi.getCourseStudents(courseId, {page, limit: 50})));
       }
     } catch (err: any) {
-      setError(typeof err === 'string' ? err : 'Failed to load course details');
+      setError(String(err));
     } finally {
       setIsLoading(false);
     }
@@ -170,15 +163,14 @@ export const CourseDetailsPage: React.FC = () => {
   // Load available staff users for assignment modal
   const fetchStaffUsers = async () => {
     try {
-      const res = await usersApi.getUsers({ limit: 100 });
-      setStaffUsers(res.items || []);
+      setStaffUsers(await allPages(page=>usersApi.getUsers({page,limit:100})));
     } catch (e) {
-      // ignore
+      setToast({message: String(e), type: 'error'});
     }
   };
 
   const handleOpenAssignModal = () => {
-    fetchStaffUsers();
+    if (currentUser?.role.name !== 'doctor') fetchStaffUsers();
     setAssignUserId('');
     setAssignRole(currentUser?.role?.name === 'doctor' ? 'ta' : 'doctor');
     setIsAssignModalOpen(true);
@@ -205,7 +197,6 @@ export const CourseDetailsPage: React.FC = () => {
   };
 
   const handleRemoveInstructor = async (userId: number) => {
-    if (!window.confirm('Remove instructor from this course?')) return;
     try {
       await instructorsApi.removeInstructor(courseId, userId);
       setToast({ message: 'Instructor removed', type: 'success' });
@@ -213,6 +204,10 @@ export const CourseDetailsPage: React.FC = () => {
     } catch (err: any) {
       setToast({ message: typeof err === 'string' ? err : 'Failed to remove instructor', type: 'error' });
     }
+  };
+
+  const askForConfirmation = (title: string, message: string, action: () => Promise<void>) => {
+    setConfirmation({ title, message, action });
   };
 
   const handleOpenCreateChapterModal = () => {
@@ -224,7 +219,10 @@ export const CourseDetailsPage: React.FC = () => {
     setIsChapterModalOpen(true);
   };
 
-  const handleOpenEditChapterModal = (chap: Chapter) => {
+  const handleOpenEditChapterModal = async (row: Chapter) => {
+    let chap: Chapter;
+    try { chap = await chaptersApi.getChapterById(courseId,row.id); }
+    catch(error) { setToast({message:String(error),type:'error'}); return; }
     setEditingChapter(chap);
     setChapterOrder(String(chap.chapter_number || chap.order || 1));
     setChapterTitleAr(chap.title_ar || chap.title || '');
@@ -287,7 +285,6 @@ export const CourseDetailsPage: React.FC = () => {
   };
 
   const handleDeleteChapter = async (chapId: number) => {
-    if (!window.confirm('Delete this chapter and all associated materials?')) return;
     try {
       await chaptersApi.deleteChapter(courseId, chapId);
       setToast({ message: 'Chapter deleted', type: 'success' });
@@ -308,11 +305,14 @@ export const CourseDetailsPage: React.FC = () => {
     setIsMaterialModalOpen(true);
   };
 
-  const handleOpenEditMaterialModal = (chapId: number, mat: Material) => {
+  const handleOpenEditMaterialModal = async (chapId: number, row: Material) => {
+    let mat: Material;
+    try { mat = await materialsApi.getMaterialById(courseId,chapId,row.id); }
+    catch(error) { setToast({message:String(error),type:'error'}); return; }
     setSelectedChapterId(chapId);
     setEditingMaterial({ chapterId: chapId, material: mat });
     setMaterialTitle(mat.title);
-    setMaterialDesc(mat.description || '');
+    setMaterialDesc(mat.reference_title || '');
     setMaterialType(mat.material_type || mat.type || 'pdf');
     setMaterialLink(mat.external_link || mat.reference_link || '');
     setMaterialFile(null);
@@ -322,6 +322,9 @@ export const CourseDetailsPage: React.FC = () => {
   const handleSaveMaterial = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedChapterId || !materialTitle) return;
+    if (!editingMaterial && materialType !== 'link' && !materialFile) {
+      setToast({message:'Choose a material file to upload.',type:'error'}); return;
+    }
 
     setIsSubmitting(true);
     try {
@@ -332,9 +335,9 @@ export const CourseDetailsPage: React.FC = () => {
           editingMaterial.material.id,
           {
             title: materialTitle,
-            description: materialDesc,
-            type: materialType,
-            external_link: materialLink,
+            reference_title: materialDesc,
+            material_type: materialType,
+            reference_link: materialLink,
           }
         );
         setToast({ message: 'Material updated successfully', type: 'success' });
@@ -347,9 +350,9 @@ export const CourseDetailsPage: React.FC = () => {
       } else {
         const payload: CreateMaterialParams = {
           title: materialTitle,
-          description: materialDesc,
-          type: materialType,
-          external_link: materialLink,
+          reference_title: materialDesc,
+          material_type: materialType,
+          reference_link: materialLink,
           file: materialFile,
         };
         const createdMat = await materialsApi.createMaterial(courseId, selectedChapterId, payload);
@@ -376,7 +379,6 @@ export const CourseDetailsPage: React.FC = () => {
   };
 
   const handleDeleteMaterial = async (chapId: number, matId: number) => {
-    if (!window.confirm('Delete this material?')) return;
     try {
       await materialsApi.deleteMaterial(courseId, chapId, matId);
       setToast({ message: 'Material deleted', type: 'success' });
@@ -386,23 +388,42 @@ export const CourseDetailsPage: React.FC = () => {
     }
   };
 
+  async function openAssignment(row?: Assignment) {
+    let item: Assignment | undefined;
+    try { if (row) item = await assignmentsApi.getAssignmentById(courseId,row.id); }
+    catch(error) { setToast({message:String(error),type:'error'}); return; }
+    setEditingAssignment(item || null);
+    setAssignmentTitle(item?.title || '');
+    setAssignmentDesc(item?.description || '');
+    setAssignmentLink(item?.external_form_link || '');
+    setAssignmentDueDate(item?.due_date ? new Date(item.due_date).toISOString().slice(0,16) : '');
+    setAssignmentDeliveryMethod(item?.delivery_method || 'external_link');
+    setAssignmentMaxScore(String(item?.max_grade ?? 100));
+    setAssignmentFile(null);
+    setIsAssignmentModalOpen(true);
+  }
+
   const handleCreateAssignment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!assignmentTitle || !assignmentDueDate) return;
+    if (!assignmentTitle) return;
+
+    const form = e.currentTarget as HTMLFormElement;
+    const dueDateField = form.elements.namedItem('due_date') as HTMLInputElement | null;
+    const dueDate = dueDateField?.value || assignmentDueDate || undefined;
 
     setIsSubmitting(true);
     try {
       const payload: CreateAssignmentParams = {
         title: assignmentTitle,
         description: assignmentDesc,
-        due_date: new Date(assignmentDueDate).toISOString(),
-        max_score: Number(assignmentMaxScore) || 100,
+        due_date: dueDate,
+        max_grade: Number(assignmentMaxScore),
         delivery_method: assignmentDeliveryMethod,
-        external_link: assignmentLink,
+        external_form_link: assignmentLink,
         file: assignmentFile,
       };
-      const createdAssign = await assignmentsApi.createAssignment(courseId, payload);
-      setToast({ message: 'Assignment created successfully', type: 'success' });
+      const createdAssign = editingAssignment ? await assignmentsApi.updateAssignment(courseId, editingAssignment.id, payload) : await assignmentsApi.createAssignment(courseId, payload);
+      setToast({ message: 'Assignment saved', type: 'success' });
       setIsAssignmentModalOpen(false);
       setAssignmentTitle('');
       setAssignmentDesc('');
@@ -419,7 +440,6 @@ export const CourseDetailsPage: React.FC = () => {
   };
 
   const handleDeleteAssignment = async (assignId: number) => {
-    if (!window.confirm('Delete this assignment?')) return;
     try {
       await assignmentsApi.deleteAssignment(courseId, assignId);
       setToast({ message: 'Assignment deleted', type: 'success' });
@@ -436,24 +456,15 @@ export const CourseDetailsPage: React.FC = () => {
   const tabs: TabItem[] = [
     { id: 'overview', label: 'Overview', icon: <BookOpen size={16} /> },
     { id: 'instructors', label: 'Instructors', badge: instructors.length, icon: <UserCheck size={16} /> },
-    { id: 'students', label: 'Enrolled Students', badge: students.length, icon: <GraduationCap size={16} /> },
+    ...(can('students.view_course_students', {user:currentUser}) ? [{ id: 'students', label: 'Enrolled students', badge: students.length, icon: <GraduationCap size={16} /> }] : []),
     { id: 'chapters', label: 'Chapters & Materials', badge: chapters.length, icon: <Layers size={16} /> },
     { id: 'assignments', label: 'Assignments', badge: assignments.length, icon: <FileText size={16} /> },
   ];
 
-  const studentColumns: Column<StudentProfile>[] = [
-    {
-      header: 'Student Number',
-      accessor: (row) => (
-        <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--primary)' }}>
-          {row.student_number}
-        </span>
-      ),
-    },
-    { header: 'Full Name', accessor: (row) => row.user?.fullName || 'N/A' },
-    { header: 'Department', accessor: (row) => <DepartmentBadge department={row.department} size="sm" /> },
-    { header: 'Track', accessor: (row) => <Badge variant="info" size="sm">{row.track || 'General'}</Badge> },
-    { header: 'GPA', accessor: (row) => <span style={{ fontFamily: 'var(--font-mono)' }}>{row.gpa ?? 'N/A'}</span> },
+  const studentColumns: Column<EnrollmentRow>[] = [
+    {header: 'Student', accessor: row => row.student.fullName},
+    {header: 'Email', accessor: row => row.student.email},
+    {header: 'Enrolled', accessor: row => new Date(row.enrolled_at).toLocaleDateString()},
   ];
 
   return (
@@ -548,11 +559,11 @@ export const CourseDetailsPage: React.FC = () => {
                 ) : (
                   <div className="instructor-mini-list">
                     {instructors.map((inst) => (
-                      <div key={inst.id} className="instructor-mini-item">
-                        <div className="inst-avatar">{inst.user?.fullName?.charAt(0) || 'I'}</div>
+                      <div key={inst.user_id} className="instructor-mini-item">
+                        <div className="inst-avatar">{inst.name?.charAt(0) || 'I'}</div>
                         <div>
-                          <div className="inst-name">{inst.user?.fullName}</div>
-                          <RoleBadge role={inst.role as any} size="sm" />
+                          <div className="inst-name">{inst.name}</div>
+                          <RoleBadge role={inst.role_in_course} size="sm" />
                         </div>
                       </div>
                     ))}
@@ -587,20 +598,29 @@ export const CourseDetailsPage: React.FC = () => {
             ) : (
               <div className="instructors-grid">
                 {instructors.map((inst) => (
-                  <div key={inst.id} className="instructor-card glass-panel">
-                    <div className="inst-avatar-large">{inst.user?.fullName?.charAt(0) || 'I'}</div>
+                  <div key={inst.user_id} className="instructor-card glass-panel">
+                    <div className="inst-avatar-large">{inst.name?.charAt(0) || 'I'}</div>
                     <div className="inst-info">
-                      <div className="inst-name-title">{inst.user?.fullName}</div>
-                      <div className="inst-email">{inst.user?.email}</div>
+                      <div className="inst-name-title">{inst.name}</div>
+                      <div className="inst-email">{inst.assigned_at && new Date(inst.assigned_at).toLocaleDateString()}</div>
                       <div style={{ marginTop: '6px' }}>
-                        <RoleBadge role={inst.role as any} size="sm" />
+                        <RoleBadge role={inst.role_in_course} size="sm" />
                       </div>
                     </div>
+                    <PermissionGate action="instructors.assign_doctor">
+                      <Button variant="outline" size="sm" onClick={async () => {
+                        const role = inst.role_in_course === 'doctor' ? 'ta' : 'doctor';
+                        askForConfirmation('Change instructor role', `Change this course role to ${role}?`, async () => {
+                          try { await instructorsApi.updateInstructor(courseId,inst.user_id,{role}); await fetchCourseData(); }
+                          catch(error) { setToast({message:String(error),type:'error'}); }
+                        });
+                      }}>Change role</Button>
+                    </PermissionGate>
                     <PermissionGate action="instructors.remove">
                       <Button
                         variant="danger"
                         size="sm"
-                        onClick={() => handleRemoveInstructor(inst.user_id)}
+                        onClick={() => askForConfirmation('Remove instructor', 'Remove this instructor from the course?', () => handleRemoveInstructor(inst.user_id))}
                         leftIcon={<Trash2 size={14} />}
                       >
                         Remove
@@ -638,7 +658,7 @@ export const CourseDetailsPage: React.FC = () => {
               <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Organize curriculum into chapters and upload files or links</p>
             </div>
 
-            <PermissionGate action="chapters.create">
+            <PermissionGate action="chapters.create" context={{isCourseInstructor}}>
               <Button variant="primary" size="sm" leftIcon={<Plus size={16} />} onClick={handleOpenCreateChapterModal}>
                 Add Chapter
               </Button>
@@ -655,7 +675,7 @@ export const CourseDetailsPage: React.FC = () => {
                   subtitle={chap.title_en && chap.title_ar ? chap.title_en : (chap.description || '')}
                   action={
                     <div style={{ display: 'flex', gap: '8px' }}>
-                      <PermissionGate action="materials.create">
+                      <PermissionGate action="materials.create" context={{isCourseInstructor}}>
                         <Button
                           variant="outline"
                           size="sm"
@@ -666,7 +686,7 @@ export const CourseDetailsPage: React.FC = () => {
                         </Button>
                       </PermissionGate>
 
-                      <PermissionGate action="chapters.update">
+                      <PermissionGate action="chapters.update" context={{ownerId: chap.creator?.id ?? undefined}}>
                         <Button
                           variant="ghost"
                           size="sm"
@@ -675,12 +695,12 @@ export const CourseDetailsPage: React.FC = () => {
                         />
                       </PermissionGate>
 
-                      <PermissionGate action="chapters.delete">
+                      <PermissionGate action="chapters.delete" context={{ownerId: chap.creator?.id ?? undefined}}>
                         <Button
                           variant="danger"
                           size="sm"
                           leftIcon={<Trash2 size={14} />}
-                          onClick={() => handleDeleteChapter(chap.id)}
+                          onClick={() => askForConfirmation('Delete chapter', 'Delete this chapter and its associated materials?', () => handleDeleteChapter(chap.id))}
                         />
                       </PermissionGate>
                     </div>
@@ -698,11 +718,11 @@ export const CourseDetailsPage: React.FC = () => {
                           </div>
                           <div className="material-info">
                             <div className="material-title">{mat.title}</div>
-                            {mat.description && <div className="material-desc">{mat.description}</div>}
+                            {mat.reference_title && <div className="material-desc">{mat.reference_title}</div>}
                             <div className="material-meta">
                               <Badge variant="secondary" size="sm">{(mat.material_type || mat.type || 'pdf').toUpperCase()}</Badge>
                               {(mat.external_link || mat.reference_link) && (
-                                <a href={mat.external_link || mat.reference_link} target="_blank" rel="noreferrer" className="mat-link">
+                                <a href={mat.external_link || mat.reference_link || undefined} target="_blank" rel="noreferrer" className="mat-link">
                                   <ExternalLink size={12} /> Open Link
                                 </a>
                               )}
@@ -714,20 +734,20 @@ export const CourseDetailsPage: React.FC = () => {
                             </div>
                           </div>
                           <div style={{ display: 'flex', gap: '4px' }}>
-                            <PermissionGate action="materials.update">
+                            <PermissionGate action="materials.update" context={{ownerId: mat.uploader?.id ?? undefined}}>
                               <Button
-                                variant="ghost"
+                                aria-label="Edit material" variant="ghost"
                                 size="sm"
                                 onClick={() => handleOpenEditMaterialModal(chap.id, mat)}
                                 leftIcon={<Edit2 size={14} />}
                               />
                             </PermissionGate>
 
-                            <PermissionGate action="materials.delete">
+                            <PermissionGate action="materials.delete" context={{ownerId: mat.uploader?.id ?? undefined}}>
                               <Button
-                                variant="ghost"
+                                aria-label="Delete material" variant="ghost"
                                 size="sm"
-                                onClick={() => handleDeleteMaterial(chap.id, mat.id)}
+                                onClick={() => askForConfirmation('Delete material', 'Delete this learning material?', () => handleDeleteMaterial(chap.id, mat.id))}
                                 leftIcon={<Trash2 size={14} style={{ color: 'var(--danger)' }} />}
                               />
                             </PermissionGate>
@@ -750,8 +770,8 @@ export const CourseDetailsPage: React.FC = () => {
             title="Course Assignments"
             subtitle="Manage student homework, lecture deliverables, and online submissions"
             action={
-              <PermissionGate action="assignments.create">
-                <Button variant="primary" size="sm" leftIcon={<Plus size={16} />} onClick={() => setIsAssignmentModalOpen(true)}>
+              <PermissionGate action="assignments.create" context={{isCourseInstructor}}>
+                <Button variant="primary" size="sm" leftIcon={<Plus size={16} />} onClick={() => openAssignment()}>
                   Create Assignment
                 </Button>
               </PermissionGate>
@@ -775,22 +795,22 @@ export const CourseDetailsPage: React.FC = () => {
 
                     <div className="assign-details">
                       <div className="detail-item">
-                        <Calendar size={14} /> Due: {new Date(assign.due_date).toLocaleDateString()}
+                        <Calendar size={14} /> Due: {assign.due_date ? new Date(assign.due_date).toLocaleDateString() : 'Unscheduled'}
                       </div>
                       <div className="detail-item">
-                        <Award size={14} /> Max Score: {assign.max_score} pts
+                        <Award size={14} /> Max Score: {assign.max_grade} pts
                       </div>
                     </div>
 
-                    {(assign.file_url || assign.external_link) && (
+                    {(assign.assignment_file_url || assign.external_form_link) && (
                       <div className="assign-links">
-                        {assign.file_url && (
-                          <a href={assign.file_url} target="_blank" rel="noreferrer" className="assign-attachment-link">
+                        {assign.assignment_file_url && (
+                          <a href={assign.assignment_file_url} target="_blank" rel="noreferrer" className="assign-attachment-link">
                             <Download size={14} /> Attachment File
                           </a>
                         )}
-                        {assign.external_link && (
-                          <a href={assign.external_link} target="_blank" rel="noreferrer" className="assign-attachment-link">
+                        {assign.external_form_link && (
+                          <a href={assign.external_form_link} target="_blank" rel="noreferrer" className="assign-attachment-link">
                             <ExternalLink size={14} /> External Link
                           </a>
                         )}
@@ -798,11 +818,12 @@ export const CourseDetailsPage: React.FC = () => {
                     )}
 
                     <div className="assign-footer">
-                      <PermissionGate action="assignments.delete">
+                      <PermissionGate action="assignments.update" context={{isCourseInstructor}}><Button variant="outline" size="sm" onClick={()=>openAssignment(assign)}>Edit</Button></PermissionGate>
+                      <PermissionGate action="assignments.delete" context={{isCourseInstructor}}>
                         <Button
-                          variant="danger"
+                          aria-label="Delete assignment" variant="danger"
                           size="sm"
-                          onClick={() => handleDeleteAssignment(assign.id)}
+                          onClick={() => askForConfirmation('Delete assignment', 'Delete this assignment?', () => handleDeleteAssignment(assign.id))}
                           leftIcon={<Trash2 size={14} />}
                         >
                           Delete
@@ -822,24 +843,24 @@ export const CourseDetailsPage: React.FC = () => {
         <form onSubmit={handleAssignInstructor} className="modal-form-stack">
           <div className="shoky-input-group">
             <label className="input-label">Select Staff Member</label>
-            <select
+            {currentUser?.role.name === 'doctor' ? <Input label="TA user ID" type="number" min={1} value={assignUserId} onChange={e=>setAssignUserId(e.target.value)} required /> : <select
               className="shoky-input"
               value={assignUserId}
               onChange={(e) => setAssignUserId(e.target.value)}
               required
             >
               <option value="">-- Choose Staff User --</option>
-              {staffUsers.map((u) => (
+              {staffUsers.filter(u=>u.role.name === assignRole).map((u) => (
                 <option key={u.id} value={u.id}>
                   {u.fullName} ({u.role?.name?.toUpperCase()}) - {u.email}
                 </option>
               ))}
-            </select>
+            </select>}
           </div>
 
           <div className="shoky-input-group">
-            <label className="input-label">Course Role</label>
-            <select
+            <label htmlFor="course-role" className="input-label">Course Role</label>
+            <select id="course-role"
               className="shoky-input"
               value={assignRole}
               onChange={(e) => setAssignRole(e.target.value as InstructorRole)}
@@ -894,10 +915,11 @@ export const CourseDetailsPage: React.FC = () => {
       {/* Upload / Edit Material Modal */}
       <Modal isOpen={isMaterialModalOpen} onClose={() => setIsMaterialModalOpen(false)} title={editingMaterial ? 'Edit Learning Material' : 'Upload Learning Material'}>
         <form onSubmit={handleSaveMaterial} className="modal-form-stack">
+          <Input label="Reference title" value={materialDesc} onChange={e=>setMaterialDesc(e.target.value)} />
           <Input label="Material Title *" placeholder="e.g. Lecture 1 PDF Notes" value={materialTitle} onChange={(e) => setMaterialTitle(e.target.value)} required />
           <div className="shoky-input-group">
-            <label className="input-label">Material Type</label>
-            <select className="shoky-input" value={materialType} onChange={(e) => setMaterialType(e.target.value as MaterialType)}>
+            <label htmlFor="material-type" className="input-label">Material Type</label>
+            <select id="material-type" className="shoky-input" value={materialType} onChange={(e) => setMaterialType(e.target.value as MaterialType)}>
               <option value="pdf">PDF Document</option>
               <option value="link">External Web Link</option>
               <option value="image">Image File</option>
@@ -905,7 +927,7 @@ export const CourseDetailsPage: React.FC = () => {
             </select>
           </div>
           {materialType === 'link' ? (
-            <Input label="External URL" placeholder="https://..." value={materialLink} onChange={(e) => setMaterialLink(e.target.value)} required />
+            <Input label="External URL" type="url" placeholder="https://..." value={materialLink} onChange={(e) => setMaterialLink(e.target.value)} required />
           ) : (
             !editingMaterial && <FileUploader label="Upload Material File" file={materialFile} onFileChange={setMaterialFile} />
           )}
@@ -919,27 +941,50 @@ export const CourseDetailsPage: React.FC = () => {
       </Modal>
 
       {/* Create Assignment Modal */}
-      <Modal isOpen={isAssignmentModalOpen} onClose={() => setIsAssignmentModalOpen(false)} title="Create New Course Assignment">
+      <Modal isOpen={isAssignmentModalOpen} onClose={() => setIsAssignmentModalOpen(false)} title={editingAssignment ? "Edit assignment" : "Create assignment"}>
         <form onSubmit={handleCreateAssignment} className="modal-form-stack">
           <Input label="Assignment Title" placeholder="e.g. Assignment 1: Binary Trees Implementation" value={assignmentTitle} onChange={(e) => setAssignmentTitle(e.target.value)} required />
-          <Input label="Due Date" type="datetime-local" value={assignmentDueDate} onChange={(e) => setAssignmentDueDate(e.target.value)} required />
+          <Input label="Description" value={assignmentDesc} onChange={e=>setAssignmentDesc(e.target.value)} />
+          <Input
+            name="due_date"
+            label="Due Date & Time"
+            type="datetime-local"
+            value={assignmentDueDate}
+            onChange={(e) => setAssignmentDueDate(e.target.value)}
+            onInput={(e) => setAssignmentDueDate(e.currentTarget.value)}
+          />
           <Input label="Maximum Score Points" type="number" value={assignmentMaxScore} onChange={(e) => setAssignmentMaxScore(e.target.value)} required />
           <div className="shoky-input-group">
-            <label className="input-label">Delivery Method</label>
-            <select className="shoky-input" value={assignmentDeliveryMethod} onChange={(e) => setAssignmentDeliveryMethod(e.target.value as DeliveryMethod)}>
+            <label htmlFor="delivery-method" className="input-label">Delivery Method</label>
+            <select id="delivery-method" className="shoky-input" value={assignmentDeliveryMethod} onChange={(e) => setAssignmentDeliveryMethod(e.target.value as DeliveryMethod)}>
               <option value="external_link">Online / External Link</option>
               <option value="in_lecture">In Lecture Submission</option>
             </select>
           </div>
           {assignmentDeliveryMethod === 'external_link' && (
-            <Input label="Submission Link (Optional)" placeholder="https://..." value={assignmentLink} onChange={(e) => setAssignmentLink(e.target.value)} />
+            <Input label="Submission Link" required type="url" placeholder="https://..." value={assignmentLink} onChange={(e) => setAssignmentLink(e.target.value)} />
           )}
           <FileUploader label="Attach Assignment Prompt File (Optional)" file={assignmentFile} onFileChange={setAssignmentFile} />
           <div className="modal-actions-right">
             <Button type="button" variant="outline" onClick={() => setIsAssignmentModalOpen(false)}>Cancel</Button>
-            <Button type="submit" variant="primary" isLoading={isSubmitting}>Create Assignment</Button>
+            <Button type="submit" variant="primary" isLoading={isSubmitting}>Save assignment</Button>
           </div>
         </form>
+      </Modal>
+
+      <Modal isOpen={!!confirmation} onClose={() => setConfirmation(null)} title={confirmation?.title || 'Confirm action'} size="sm">
+        <div className="modal-form-stack">
+          <p>{confirmation?.message}</p>
+          <div className="modal-actions-right">
+            <Button type="button" variant="outline" onClick={() => setConfirmation(null)}>Cancel</Button>
+            <Button type="button" variant="danger" isLoading={isSubmitting} onClick={async () => {
+              if (!confirmation) return;
+              setIsSubmitting(true);
+              try { await confirmation.action(); setConfirmation(null); }
+              finally { setIsSubmitting(false); }
+            }}>Confirm</Button>
+          </div>
+        </div>
       </Modal>
     </div>
   );

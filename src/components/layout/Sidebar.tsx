@@ -52,9 +52,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
     },
     {
       to: '/notifications',
-      label: 'Push Notifications',
+      label: 'Notifications',
       icon: <Bell size={20} />,
-      show: can('notifications.send', { user }),
+      show: true,
     },
     {
       to: '/profile',
@@ -73,10 +73,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
         {/* Brand Header */}
         <div className="sidebar-brand">
           <div className="brand-logo">
-            <span className="logo-spark">⚡</span>
-            <span className="logo-text">Shoky<span className="logo-accent">LMS</span></span>
+            <span className="logo-spark"><GraduationCap aria-hidden="true" size={24} /></span>
+            <span className="logo-text">HTI <span className="logo-accent">LMS</span></span>
           </div>
-          <button className="mobile-close-btn" onClick={onClose}>
+          <button aria-label="Close navigation" className="mobile-close-btn" onClick={onClose}>
             <X size={20} />
           </button>
         </div>
@@ -117,7 +117,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
 
         {/* Sidebar Footer */}
         <div className="sidebar-footer">
-          <button className="logout-btn" onClick={logout}>
+          <button className="logout-btn" onClick={() => logout().catch(() => window.alert('Signed out on this device. Server sign-out could not be confirmed.'))}>
             <LogOut size={18} />
             <span>Sign Out</span>
           </button>

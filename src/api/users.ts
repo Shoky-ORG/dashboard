@@ -5,7 +5,7 @@ import { normalizePaginatedResponse } from '@/utils/pagination';
 export interface GetUsersQueryParams {
   page?: number;
   limit?: number;
-  role?: RoleEnum;
+  roleId?: number;
   department?: Department;
   search?: string;
 }
@@ -19,8 +19,7 @@ export interface UpdateUserParams {
 }
 
 export interface UpdateProfileParams {
-  fullName?: string;
-  avatar_url?: string;
+  fullName: string;
 }
 
 export interface ChangePasswordParams {
@@ -29,7 +28,17 @@ export interface ChangePasswordParams {
   confirmPassword: string;
 }
 
+export interface BulkDeleteStudentsResult {
+  message: string;
+  deletedCount?: number;
+}
+
 export const usersApi = {
+  listRoles: async () => {
+    const { data } = await apiClient.get<ApiResponse<{ id: number; name: RoleEnum }[]>>('/users/roles');
+    return data.data;
+  },
+
   getUsers: async (params?: GetUsersQueryParams): Promise<PaginatedResponse<User>> => {
     const res = await apiClient.get<ApiResponse<any>>('/users', { params });
     return normalizePaginatedResponse<User>(res.data.data, res.data.meta);
@@ -40,13 +49,27 @@ export const usersApi = {
     return res.data.data;
   },
 
-  updateProfile: async (params: UpdateProfileParams): Promise<User> => {
-    const res = await apiClient.patch<ApiResponse<User>>('/users/profile', params);
-    return res.data.data;
+  updateProfile: async (params: UpdateProfileParams): Promise<{ message: string }> => {
+    const res = await apiClient.patch<ApiResponse<{ message: string }>>('/users/profile', params);
+    return res.data.data ?? { message: res.data.message };
+  },
+
+  deleteStudents: async (department?: Department): Promise<BulkDeleteStudentsResult> => {
+    const res = await apiClient.delete<ApiResponse<BulkDeleteStudentsResult>>('/users/students/all', {
+      params: { department },
+    });
+    return {
+      message: res.data.message,
+      deletedCount: res.data.data?.deletedCount,
+    };
   },
 
   changePassword: async (params: ChangePasswordParams): Promise<void> => {
-    await apiClient.patch('/users/change-password', params);
+    await apiClient.patch('/users/change-password', {
+      currentPassword: params.currentPassword,
+      newPassword: params.newPassword,
+      confirmNewPassword: params.confirmPassword,
+    });
   },
 
   getUserById: async (id: number): Promise<User> => {
@@ -54,9 +77,9 @@ export const usersApi = {
     return res.data.data;
   },
 
-  updateUser: async (id: number, params: UpdateUserParams): Promise<User> => {
-    const res = await apiClient.patch<ApiResponse<User>>(`/users/${id}`, params);
-    return res.data.data;
+  updateUser: async (id: number, params: UpdateUserParams): Promise<{ message: string }> => {
+    const res = await apiClient.patch<ApiResponse<{ message: string }>>(`/users/${id}`, params);
+    return res.data.data ?? { message: res.data.message };
   },
 
   deleteUser: async (id: number): Promise<void> => {

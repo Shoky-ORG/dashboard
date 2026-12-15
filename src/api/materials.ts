@@ -4,34 +4,38 @@ import { normalizeArrayResponse } from '@/utils/pagination';
 
 export interface CreateMaterialParams {
   title: string;
-  description?: string;
-  type: MaterialType;
-  external_link?: string;
+  material_type: MaterialType;
+  storage_url?: string;
+  reference_title?: string;
+  reference_author?: string;
+  reference_edition?: string;
+  reference_link?: string;
+  is_visible?: boolean;
   file?: File | null;
 }
 
 export interface UpdateMaterialParams {
   title?: string;
-  description?: string;
-  type?: MaterialType;
-  external_link?: string;
+  material_type?: MaterialType;
+  storage_url?: string;
+  reference_title?: string;
+  reference_author?: string;
+  reference_edition?: string;
+  reference_link?: string;
+  is_visible?: boolean;
 }
 
 export const materialsApi = {
   getMaterials: async (courseId: number, chapterId: number): Promise<Material[]> => {
-    try {
-      const res = await apiClient.get<ApiResponse<any>>(
-        `/courses/${courseId}/chapters/${chapterId}/materials`
-      );
-      return normalizeArrayResponse<Material>(res.data?.data || res.data);
-    } catch (e) {
-      return [];
-    }
+    const res = await apiClient.get<ApiResponse<any>>(
+      `/courses/${courseId}/chapters/${chapterId}/materials`,
+    );
+    return normalizeArrayResponse<Material>(res.data.data);
   },
 
   getMaterialById: async (courseId: number, chapterId: number, id: number): Promise<Material> => {
     const res = await apiClient.get<ApiResponse<Material>>(
-      `/courses/${courseId}/chapters/${chapterId}/materials/${id}`
+      `/courses/${courseId}/chapters/${chapterId}/materials/${id}`,
     );
     return res.data?.data || (res.data as any);
   },
@@ -39,33 +43,33 @@ export const materialsApi = {
   createMaterial: async (
     courseId: number,
     chapterId: number,
-    params: CreateMaterialParams
+    params: CreateMaterialParams,
   ): Promise<Material> => {
     const formData = new FormData();
-    formData.append('title', params.title);
-    formData.append('material_type', params.type); // Backend DTO requires material_type
-    formData.append('type', params.type);
+    formData.append('title', params.title.trim());
+    formData.append('material_type', params.material_type);
 
-    if (params.description) {
-      formData.append('description', params.description);
-      formData.append('reference_title', params.description);
+    if (params.storage_url?.trim()) formData.append('storage_url', params.storage_url.trim());
+    if (params.reference_title?.trim()) formData.append('reference_title', params.reference_title.trim());
+    if (params.reference_author?.trim()) formData.append('reference_author', params.reference_author.trim());
+    if (params.reference_edition?.trim()) formData.append('reference_edition', params.reference_edition.trim());
+    if (params.reference_link?.trim()) formData.append('reference_link', params.reference_link.trim());
+
+    // Note: Backend ValidationPipe has enableImplicitConversion: true, so empty string becomes false and 'true' becomes true
+    if (params.is_visible !== undefined) {
+      formData.append('is_visible', params.is_visible ? 'true' : '');
     }
-    if (params.external_link) {
-      formData.append('external_link', params.external_link);
-      formData.append('reference_link', params.external_link);
-    }
-    formData.append('is_visible', 'true');
 
     if (params.file) {
       formData.append('file', params.file);
     }
 
-    const res = await apiClient.post<ApiResponse<any>>(
+    const res = await apiClient.post<ApiResponse<Material>>(
       `/courses/${courseId}/chapters/${chapterId}/materials`,
       formData,
       {
         headers: { 'Content-Type': 'multipart/form-data' },
-      }
+      },
     );
     return res.data?.data || (res.data as any);
   },
@@ -74,26 +78,21 @@ export const materialsApi = {
     courseId: number,
     chapterId: number,
     id: number,
-    params: UpdateMaterialParams
+    params: UpdateMaterialParams,
   ): Promise<Material> => {
-    const payload: any = {};
-    if (params.title) payload.title = params.title;
-    if (params.type) {
-      payload.material_type = params.type;
-      payload.type = params.type;
-    }
-    if (params.description) {
-      payload.description = params.description;
-      payload.reference_title = params.description;
-    }
-    if (params.external_link) {
-      payload.external_link = params.external_link;
-      payload.reference_link = params.external_link;
-    }
+    const payload: Record<string, unknown> = {};
+    if (params.title !== undefined) payload.title = params.title.trim();
+    if (params.material_type !== undefined) payload.material_type = params.material_type;
+    if (params.storage_url !== undefined) payload.storage_url = params.storage_url.trim() || undefined;
+    if (params.reference_title !== undefined) payload.reference_title = params.reference_title.trim();
+    if (params.reference_author !== undefined) payload.reference_author = params.reference_author.trim();
+    if (params.reference_edition !== undefined) payload.reference_edition = params.reference_edition.trim();
+    if (params.reference_link !== undefined) payload.reference_link = params.reference_link.trim();
+    if (params.is_visible !== undefined) payload.is_visible = params.is_visible;
 
-    const res = await apiClient.patch<ApiResponse<any>>(
+    const res = await apiClient.patch<ApiResponse<Material>>(
       `/courses/${courseId}/chapters/${chapterId}/materials/${id}`,
-      payload
+      payload,
     );
     return res.data?.data || (res.data as any);
   },

@@ -1,12 +1,15 @@
 import { apiClient } from './client';
 import { ApiResponse, Course, PaginatedResponse, Department } from '@/types/api';
-import { normalizePaginatedResponse } from '@/utils/pagination';
+import { allPages, pageOf, normalizePaginatedResponse } from '@/utils/pagination';
 
 export interface GetCoursesQueryParams {
   page?: number;
   limit?: number;
   search?: string;
   department?: Department;
+  academic_year?: number;
+  semester?: number;
+  is_active?: boolean;
 }
 
 export interface CreateCourseParams {
@@ -35,42 +38,37 @@ export interface UpdateCourseParams {
 
 export const coursesApi = {
   getCourses: async (params?: GetCoursesQueryParams): Promise<PaginatedResponse<Course>> => {
-    const queryParams: any = { ...params };
-    const searchTerm = params?.search?.trim();
+    const { page = 1, limit = 10 } = params || {};
+    async function fetchPage(p: number, lim: number) {
+      const { data } = await apiClient.get<ApiResponse<Course[]>>('/courses', { params: { page: p, limit: lim } });
+      return normalizePaginatedResponse<Course>(data.data, data.meta);
+    }
 
-    let isNonNumericSearch = false;
-    if (searchTerm) {
-      if (/^\d+$/.test(searchTerm)) {
-        queryParams.search = searchTerm;
-      } else {
-        delete queryParams.search;
-        isNonNumericSearch = true;
+    const hasClientFilter =
+      Boolean(params?.search?.trim()) ||
+      Boolean(params?.department) ||
+      params?.academic_year !== undefined ||
+      params?.semester !== undefined ||
+      params?.is_active !== undefined;
+
+    if (!hasClientFilter) return fetchPage(page, limit);
+
+    const term = params?.search?.trim().toLowerCase() || '';
+    const rows = await allPages((p) => fetchPage(p, 50));
+    const filtered = rows.filter((row) => {
+      if (params?.department && row.department !== params.department) return false;
+      if (params?.academic_year !== undefined && row.academic_year !== params.academic_year) return false;
+      if (params?.semester !== undefined && row.semester !== params.semester) return false;
+      if (params?.is_active !== undefined && (row.is_active !== false) !== params.is_active) return false;
+      if (term) {
+        return [row.code, row.title_ar, row.title_en].some((value) =>
+          value?.toLowerCase().includes(term),
+        );
       }
-    }
+      return true;
+    });
 
-    const res = await apiClient.get<ApiResponse<any>>('/courses', { params: queryParams });
-    const paginated = normalizePaginatedResponse<Course>(res.data.data, res.data.meta);
-
-    if (isNonNumericSearch && searchTerm) {
-      const term = searchTerm.toLowerCase();
-      const filteredItems = paginated.items.filter(
-        (c) =>
-          c.code?.toLowerCase().includes(term) ||
-          c.title_ar?.includes(term) ||
-          c.title_en?.toLowerCase().includes(term) ||
-          (c as any).name?.toLowerCase().includes(term)
-      );
-      return {
-        items: filteredItems,
-        pagination: {
-          ...paginated.pagination,
-          total: filteredItems.length,
-          totalPages: 1,
-        },
-      };
-    }
-
-    return paginated;
+    return pageOf(filtered, page, limit);
   },
 
   getCourseById: async (id: number): Promise<Course> => {

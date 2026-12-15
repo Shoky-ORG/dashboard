@@ -1,7 +1,8 @@
+import {useQuery} from '@tanstack/react-query';
 import React, { useState, useEffect, useCallback } from 'react';
 import { usersApi } from '@/api/users';
 import { authApi } from '@/api/auth';
-import { User, RoleEnum, Department, NormalizedPagination, ROLE_ID_MAP, ROLE_NAME_MAP } from '@/types/api';
+import { User, RoleEnum, Department, NormalizedPagination } from '@/types/api';
 import { can } from '@/auth/permissions';
 import { useAuth } from '@/auth/AuthContext';
 import { PermissionGate } from '@/components/common/PermissionGate';
@@ -18,6 +19,7 @@ import './UsersListPage.css';
 
 export const UsersListPage: React.FC = () => {
   const { user: currentUser } = useAuth();
+  const roleList = useQuery({queryKey:['user-roles'],queryFn:usersApi.listRoles});
   const [users, setUsers] = useState<User[]>([]);
   const [pagination, setPagination] = useState<NormalizedPagination>({
     total: 0,
@@ -27,7 +29,7 @@ export const UsersListPage: React.FC = () => {
   });
 
   const [search, setSearch] = useState('');
-  const [roleFilter, setRoleFilter] = useState<RoleEnum | ''>('');
+  const [roleFilter, setRoleFilter] = useState('');
   const [departmentFilter, setDepartmentFilter] = useState<Department | ''>('');
   const [isLoading, setIsLoading] = useState(true);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
@@ -47,27 +49,32 @@ export const UsersListPage: React.FC = () => {
   const [editRoleId, setEditRoleId] = useState<number>(3);
   const [editIsActive, setEditIsActive] = useState(true);
 
+  const requestNumber = React.useRef(0);
   const fetchUsers = useCallback(async (page: number = 1) => {
+    const request = ++requestNumber.current;
     setIsLoading(true);
     try {
       const res = await usersApi.getUsers({
         page,
         limit: 10,
         search: search.trim() || undefined,
-        role: roleFilter || undefined,
+        roleId: roleFilter ? Number(roleFilter) : undefined,
         department: departmentFilter || undefined,
       });
+      if (request !== requestNumber.current) return;
       setUsers(res.items);
       setPagination(res.pagination);
     } catch (err: any) {
+      if (request !== requestNumber.current) return;
       setToast({ message: typeof err === 'string' ? err : 'Failed to fetch users', type: 'error' });
     } finally {
-      setIsLoading(false);
+      if (request === requestNumber.current) setIsLoading(false);
     }
   }, [search, roleFilter, departmentFilter]);
 
   useEffect(() => {
     fetchUsers(1);
+    return () => { requestNumber.current++; };
   }, [fetchUsers]);
 
   const handleOpenCreateStaff = (type: 'admin' | 'doctor' | 'ta') => {
@@ -103,12 +110,15 @@ export const UsersListPage: React.FC = () => {
     }
   };
 
-  const handleOpenEditUser = (user: User) => {
+  const handleOpenEditUser = async (row: User) => {
+    let user: User;
+    try { user = await usersApi.getUserById(row.id); }
+    catch(error) { setToast({message:String(error),type:'error'}); return; }
     setEditingUser(user);
     setEditFullName(user.fullName);
     setEditEmail(user.email || '');
     setEditDepartment(user.department || 'computer_science');
-    setEditRoleId(user.role?.id || ROLE_ID_MAP[user.role?.name] || 5);
+    setEditRoleId(user.role.id);
     setEditIsActive(user.isActive);
   };
 
@@ -189,7 +199,7 @@ export const UsersListPage: React.FC = () => {
         <div style={{ display: 'flex', gap: '8px' }}>
           <PermissionGate action="users.update" context={{ targetUser: row }}>
             <Button
-              variant="outline"
+              aria-label="Edit user" variant="outline"
               size="sm"
               onClick={() => handleOpenEditUser(row)}
               leftIcon={<Edit2 size={14} />}
@@ -200,7 +210,7 @@ export const UsersListPage: React.FC = () => {
 
           <PermissionGate action="users.delete" context={{ targetUser: row }}>
             <Button
-              variant="danger"
+              aria-label="Delete user" variant="danger"
               size="sm"
               onClick={() => handleDeleteUser(row)}
               leftIcon={<Trash2 size={14} />}
@@ -237,6 +247,19 @@ export const UsersListPage: React.FC = () => {
         )}
       </div>
 
+      {roleList.isError && <p role="alert">Could not load roles. <button onClick={()=>roleList.refetch()}>Retry</button></p>}
+      <details><summary>Bulk student account removal</summary>
+        <p>Remove all student accounts in {currentUser?.role.name === 'admin' ? currentUser.department : departmentFilter || 'all departments'}. Search and role filters do not narrow this operation.</p>
+        <Button variant="danger" disabled={isSubmitting} onClick={async () => {
+          const department = currentUser?.role.name === 'admin' ? currentUser.department : departmentFilter;
+          const scope = department || 'all departments';
+          if (window.prompt('Permanently delete student accounts in ' + scope + '? Type "' + scope + '" to confirm.') !== scope) return;
+          setIsSubmitting(true);
+          try { await usersApi.deleteStudents(department || undefined); await fetchUsers(1); setToast({message:'Student account removal finished.',type:'success'}); }
+          catch(error) { setToast({message:String(error),type:'error'}); }
+          finally { setIsSubmitting(false); }
+        }}>Remove student accounts</Button>
+      </details>
       <Card>
         <CardHeader
           title="System Users Directory"
@@ -257,11 +280,7 @@ export const UsersListPage: React.FC = () => {
                 onChange={(e) => setRoleFilter(e.target.value as RoleEnum | '')}
               >
                 <option value="">All Roles</option>
-                <option value="super_admin">Super Admin</option>
-                <option value="admin">Admin</option>
-                <option value="doctor">Doctor</option>
-                <option value="ta">TA</option>
-                <option value="student">Student</option>
+                {roleList.data?.map(role=><option key={role.id} value={role.id}>{role.name.replace('_',' ')}</option>)}
               </select>
 
               <select
@@ -285,6 +304,7 @@ export const UsersListPage: React.FC = () => {
             isLoading={isLoading}
             emptyMessage="No users found matching filter criteria"
           />
+          <Button variant="outline" size="sm" disabled={isLoading} onClick={()=>fetchUsers(pagination.page)}>Refresh</Button>
           <Pagination pagination={pagination} onPageChange={(page) => fetchUsers(page)} />
         </CardBody>
       </Card>
@@ -317,8 +337,8 @@ export const UsersListPage: React.FC = () => {
           />
 
           <div className="shoky-input-group">
-            <label className="input-label">Department</label>
-            <select
+            <label htmlFor="department" className="input-label">Department</label>
+            <select id="department"
               className="shoky-input"
               value={staffDepartment}
               onChange={(e) => setStaffDepartment(e.target.value as Department)}
@@ -359,23 +379,20 @@ export const UsersListPage: React.FC = () => {
           />
 
           <div className="shoky-input-group">
-            <label className="input-label">User Role *</label>
-            <select
+            <label htmlFor="user-role" className="input-label">User Role *</label>
+            <select id="user-role"
               className="shoky-input"
               value={editRoleId}
               onChange={(e) => setEditRoleId(Number(e.target.value))}
             >
-              {currentUser?.role?.name === 'super_admin' && <option value={1}>Super Admin</option>}
-              {currentUser?.role?.name === 'super_admin' && <option value={2}>Admin</option>}
-              <option value={3}>Doctor</option>
-              <option value={4}>Teaching Assistant (TA)</option>
-              <option value={5}>Student</option>
+              {roleList.data?.filter(role=>currentUser?.role.name === 'super_admin' || !['admin','super_admin'].includes(role.name))
+                .map(role=><option key={role.id} value={role.id}>{role.name.replace('_',' ')}</option>)}
             </select>
           </div>
 
           <div className="shoky-input-group">
-            <label className="input-label">Department</label>
-            <select
+            <label htmlFor="department" className="input-label">Department</label>
+            <select id="department"
               className="shoky-input"
               value={editDepartment}
               onChange={(e) => setEditDepartment(e.target.value as Department)}
@@ -387,8 +404,8 @@ export const UsersListPage: React.FC = () => {
           </div>
 
           <div className="shoky-input-group">
-            <label className="input-label">Account Status</label>
-            <select
+            <label htmlFor="account-status" className="input-label">Account Status</label>
+            <select id="account-status"
               className="shoky-input"
               value={editIsActive ? 'active' : 'inactive'}
               onChange={(e) => setEditIsActive(e.target.value === 'active')}

@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/Button';
 import React, { useState, useEffect, useCallback } from 'react';
 import { studentProfilesApi } from '@/api/studentProfiles';
 import { StudentProfile, Department, Track, NormalizedPagination } from '@/types/api';
@@ -24,7 +25,9 @@ export const StudentProfilesPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
+  const requestNumber = React.useRef(0);
   const fetchProfiles = useCallback(async (page: number = 1) => {
+    const request = ++requestNumber.current;
     setIsLoading(true);
     try {
       const res = await studentProfilesApi.findAllStudentProfiles({
@@ -34,17 +37,20 @@ export const StudentProfilesPage: React.FC = () => {
         department: departmentFilter || undefined,
         track: trackFilter || undefined,
       });
+      if (request !== requestNumber.current) return;
       setProfiles(res.items);
       setPagination(res.pagination);
     } catch (err: any) {
+      if (request !== requestNumber.current) return;
       setToast({ message: typeof err === 'string' ? err : 'Failed to fetch student profiles', type: 'error' });
     } finally {
-      setIsLoading(false);
+      if (request === requestNumber.current) setIsLoading(false);
     }
   }, [search, departmentFilter, trackFilter]);
 
   useEffect(() => {
     fetchProfiles(1);
+    return () => { requestNumber.current++; };
   }, [fetchProfiles]);
 
   const columns: Column<StudentProfile>[] = [
@@ -81,8 +87,8 @@ export const StudentProfilesPage: React.FC = () => {
       {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
 
       <div>
-        <h2 style={{ fontSize: '24px', fontWeight: 700, color: '#EAF0FF' }}>Student Profiles Directory</h2>
-        <p style={{ fontSize: '13px', color: '#9AA6C3', marginTop: '2px' }}>
+        <h2 style={{ fontSize: '24px', fontWeight: 700, color: 'var(--text-primary)' }}>Student Profiles Directory</h2>
+        <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: '2px' }}>
           Inspect academic records, tracks, student numbers, and GPAs
         </p>
       </div>
@@ -131,10 +137,11 @@ export const StudentProfilesPage: React.FC = () => {
           <DataTable
             columns={columns}
             data={profiles}
-            keyExtractor={(row) => row.id}
+            keyExtractor={(row) => row.user_id}
             isLoading={isLoading}
             emptyMessage="No student profiles match your search criteria"
           />
+          <Button variant="outline" size="sm" disabled={isLoading} onClick={()=>fetchProfiles(pagination.page)}>Refresh</Button>
           <Pagination pagination={pagination} onPageChange={(page) => fetchProfiles(page)} />
         </CardBody>
       </Card>

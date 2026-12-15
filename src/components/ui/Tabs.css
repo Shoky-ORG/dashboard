@@ -5,7 +5,12 @@
   border-bottom: 1px solid var(--border-color);
   margin-bottom: 20px;
   overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
 }
+
+.shoky-tabs-bar::-webkit-scrollbar { display: none; }
 
 .tab-item {
   display: inline-flex;
@@ -45,4 +50,19 @@
 .tab-item.active .tab-badge {
   background-color: var(--primary-subtle);
   color: var(--primary);
+}
+
+@media (max-width: 700px) {
+  .shoky-tabs-bar {
+    gap: 2px;
+    margin-inline: -16px;
+    padding-inline: 12px;
+    scroll-snap-type: x proximity;
+  }
+
+  .tab-item {
+    min-height: 48px;
+    padding: 10px 12px;
+    scroll-snap-align: start;
+  }
 }

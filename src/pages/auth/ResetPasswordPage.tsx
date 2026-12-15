@@ -6,8 +6,9 @@ import { Button } from '@/components/ui/Button';
 import { Lock, AlertCircle, CheckCircle2 } from 'lucide-react';
 import './LoginPage.css';
 
-export const ResetPasswordPage: React.FC = () => {
-  const { sessionId } = useParams<{ sessionId: string }>();
+export const ResetPasswordPage: React.FC<{ activation?: boolean }> = ({ activation }) => {
+  const { sessionId: pathToken } = useParams<{ sessionId: string }>();
+  const sessionId = pathToken || new URLSearchParams(window.location.search).get('token');
   const navigate = useNavigate();
 
   const [password, setPassword] = useState('');
@@ -32,7 +33,7 @@ export const ResetPasswordPage: React.FC = () => {
 
     setIsSubmitting(true);
     try {
-      await authApi.resetPassword(sessionId, password, confirmPassword);
+      await (activation ? authApi.setPasswordStaff : authApi.resetPassword)(encodeURIComponent(sessionId), password, confirmPassword);
       setSuccess(true);
     } catch (err: any) {
       setError(typeof err === 'string' ? err : 'Failed to reset password. Link may have expired.');
@@ -58,9 +59,9 @@ export const ResetPasswordPage: React.FC = () => {
 
         {success ? (
           <div style={{ textAlign: 'center', padding: '16px 0' }}>
-            <CheckCircle2 size={48} style={{ color: '#9BE046', marginBottom: '12px' }} />
-            <h3 style={{ fontSize: '18px', color: '#EAF0FF', marginBottom: '8px' }}>Password Changed</h3>
-            <p style={{ fontSize: '13px', color: '#9AA6C3', marginBottom: '20px' }}>
+            <CheckCircle2 size={48} style={{ color: 'var(--primary)', marginBottom: '12px' }} />
+            <h3 style={{ fontSize: '18px', color: 'var(--text-primary)', marginBottom: '8px' }}>Password Changed</h3>
+            <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '20px' }}>
               Your password has been successfully updated. You can now log in.
             </p>
             <Button variant="primary" size="lg" onClick={() => navigate('/login')}>
@@ -71,7 +72,7 @@ export const ResetPasswordPage: React.FC = () => {
           <form onSubmit={handleSubmit} className="login-form">
             <Input
               label="New Password"
-              type="password"
+              type="password" autoComplete="new-password" minLength={8}
               placeholder="••••••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -81,7 +82,7 @@ export const ResetPasswordPage: React.FC = () => {
 
             <Input
               label="Confirm New Password"
-              type="password"
+              type="password" autoComplete="new-password" minLength={8}
               placeholder="••••••••••••"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}

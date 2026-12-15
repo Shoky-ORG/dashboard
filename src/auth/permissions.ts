@@ -51,6 +51,7 @@ export interface PermissionContext {
   targetUser?: User;
   course?: Course;
   isCourseInstructor?: boolean;
+  ownerId?: number;
   instructorRoleInCourse?: 'doctor' | 'ta';
 }
 
@@ -61,6 +62,11 @@ export function can(action: PermissionAction, context: PermissionContext = {}): 
   const role: string = user.role.name;
 
   // SUPER_ADMIN has full system bypass
+  if (action === 'users.delete' && targetUser?.role.name !== 'student') return false;
+  if (['users.update','users.delete'].includes(action) && targetUser?.id === user.id) return false;
+  if (['chapters.create','materials.create'].includes(action) && !isCourseInstructor) return false;
+  if (['chapters.update','chapters.delete','materials.update','materials.delete'].includes(action)
+      && !['admin','super_admin'].includes(role) && context.ownerId !== user.id) return false;
   if (role === 'super_admin') return true;
 
   switch (action) {
@@ -92,9 +98,7 @@ export function can(action: PermissionAction, context: PermissionContext = {}): 
 
     case 'courses.update':
     case 'courses.delete':
-      if (role === 'admin') return true;
-      if (role === 'doctor') return isCourseInstructor === true;
-      return false;
+      return context.course?.creator?.id === user.id && ['admin','doctor'].includes(role);
 
     // ── INSTRUCTORS ─────────────────────────────────────────────────
     case 'instructors.assign_doctor':
@@ -102,7 +106,7 @@ export function can(action: PermissionAction, context: PermissionContext = {}): 
 
     case 'instructors.assign_ta':
       if (role === 'admin') return true;
-      if (role === 'doctor') return isCourseInstructor === true;
+      if (role === 'doctor') return context.instructorRoleInCourse === 'doctor';
       return false;
 
     case 'instructors.remove':
@@ -124,18 +128,19 @@ export function can(action: PermissionAction, context: PermissionContext = {}): 
       return ['admin', 'doctor', 'ta'].includes(role);
 
     case 'materials.create':
-    case 'materials.update':
       return ['admin', 'doctor', 'ta'].includes(role);
+    case 'materials.update':
+      return ['admin', 'doctor'].includes(role);
 
     case 'materials.delete':
       return ['admin', 'doctor'].includes(role);
 
     // ── ASSIGNMENTS ───────────────────────────────────────────────
-    case 'assignments.view':
+    case 'assignments.view': return true;
     case 'assignments.create':
     case 'assignments.update':
     case 'assignments.delete':
-      return ['doctor', 'ta'].includes(role);
+      return ['doctor', 'ta'].includes(role) && !!isCourseInstructor;
 
     // ── STUDENTS ──────────────────────────────────────────────────
     case 'students.view_course_students':
@@ -143,7 +148,7 @@ export function can(action: PermissionAction, context: PermissionContext = {}): 
 
     case 'students.view_all':
     case 'students.view_all_profiles':
-      return ['admin'].includes(role);
+      return ['admin', 'doctor'].includes(role);
 
     // ── NOTIFICATIONS ──────────────────────────────────────────────
     case 'notifications.send':

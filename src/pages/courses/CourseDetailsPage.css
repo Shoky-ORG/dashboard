@@ -290,3 +290,38 @@
   padding-top: 8px;
   border-top: 1px solid var(--border-subtle);
 }
+
+@media (max-width: 700px) {
+  .course-details-page { gap: 16px; }
+
+  .course-header-meta {
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .course-title {
+    width: 100%;
+    font-size: 22px;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  .course-meta-grid { gap: 14px 12px; }
+  .meta-val { overflow-wrap: anywhere; }
+
+  .chapter-card .card-header { align-items: flex-start; }
+
+  .chapter-card .card-header > div:last-child {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .material-item { align-items: flex-start; padding: 12px; }
+  .material-meta,
+  .assign-details,
+  .assign-links { flex-wrap: wrap; row-gap: 6px; }
+  .assignment-card { padding: 16px; }
+
+  .assign-footer { justify-content: stretch; }
+  .assign-footer > * { flex: 1; }
+}

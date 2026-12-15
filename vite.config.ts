@@ -4,14 +4,15 @@ import path from 'path';
 
 export default defineConfig({
   plugins: [react()],
-  base: './', // Ensures relative asset paths for GitHub Pages
+  base: '/',
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
     },
   },
   server: {
-    port: 3000,
+    port: 5173,
+    proxy: { '/api': 'http://localhost:3000' },
     host: true,
   },
 });
