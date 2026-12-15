@@ -1,7 +1,10 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { ApiResponse } from '@/types/api';
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/$/, '');
+const DEFAULT_API_BASE_URL = import.meta.env.PROD
+  ? 'https://v1.apishoky.tech/api/v1'
+  : '/api/v1';
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || DEFAULT_API_BASE_URL).replace(/\/$/, '');
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
