@@ -1,195 +1,79 @@
-# HTI-LMS Backend
+# Shoky Dashboard — HTI LMS Staff Dashboard
 
-> Learning Management System backend for the Higher Technological Institute (HTI), built with NestJS, TypeORM, MySQL, and Redis.
+React 18 + Vite + TypeScript staff dashboard for the HTI LMS (Shoky-ORG).
+Deployed on GitHub Pages: https://shoky-org.github.io/dashboard/
 
-## Tech Stack
+## Features
 
-| Technology | Purpose |
-|---|---|
-| **NestJS 11** | API framework (TypeScript) |
-| **TypeORM 0.3** | ORM & database migrations |
-| **MySQL 8** | Relational database |
-| **Redis 7** | Caching & session management |
-| **Cloudinary** | File/image storage |
-| **Nodemailer** | Email delivery (SMTP) |
-| **JWT** | Authentication (access + refresh tokens) |
-| **Docker** | Containerization & deployment |
+- Staff login / logout / token refresh, forgot & reset password, staff activation
+- Role-aware overview dashboard (super admin, admin, doctor)
+- Courses CRUD, chapters, chapter materials with multipart file upload
+- Assignments CRUD with file upload
+- Course instructors assignment, enrolled students roster
+- Users / staff management (create admin, doctor, TA; edit roles and departments)
+- Student profiles, notifications (send, inbox, mark read)
+
+## Tech stack
+
+- React 18, React Router 6, TanStack React Query 5, Axios, Lucide icons
+- Vite 5, TypeScript 5
+- Backend: NestJS + TypeORM + MySQL + Redis (separate Backend-HTI service)
 
 ## Prerequisites
 
-- **Docker** ≥ 20.x & **Docker Compose** ≥ 2.x (recommended)
-- Or **Node.js** ≥ 20.x, **MySQL** 8.x, **Redis** 7.x (for local development)
+- Node.js 20+ and npm
+- The HTI backend running locally on port 3000, or access to the production API
 
----
-
-## Quick Start (Docker) 🐳
+## Local development
 
 ```bash
-# 1. Clone the repository
-git clone <repo-url> && cd Backend-HTI
-
-# 2. Create environment file
-cp .env.example .env
-# Edit .env with your real values (JWT secrets, SMTP, Cloudinary, etc.)
-
-# 3. Start all services
-docker compose up -d
-
-# 4. Run database migrations
-docker compose exec app node dist/data-source.js || true
-docker compose exec app npx typeorm migration:run -d dist/data-source.js
-
-# 5. Verify it's running
-curl http://localhost:3000/api/v1
-# → { "success": true, "message": "Hello World!" }
+npm ci
+npm run dev
 ```
 
-### Generate JWT Secrets
+The dev server runs on http://localhost:5173 and proxies `/api` to
+`http://localhost:3000` (see `vite.config.ts`), so the dashboard talks to
+`http://localhost:3000/api/v1` by default in development.
+
+To point the dashboard at a different API, create `.env.local`:
 
 ```bash
-node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
+VITE_API_BASE_URL=https://v1.apishoky.tech/api/v1
 ```
 
-Run this 3 times and paste the outputs into `ACCESS_SECRET`, `REFRESH_SECRET`, and `SET_PASSWORD_SECRET` in your `.env`.
+See `.env.example`. Never commit real credentials or tokens.
 
----
-
-## Commands Reference
+## Scripts
 
 | Command | Description |
-|---|---|
-| `docker compose up -d` | Start all services (API + MySQL + Redis) |
-| `docker compose up -d --build` | Rebuild and start |
-| `docker compose down` | Stop all services |
-| `docker compose down -v` | Stop and remove volumes (⚠️ deletes data) |
-| `docker compose logs -f app` | Follow API logs |
-| `docker compose logs -f mysql` | Follow MySQL logs |
-| `docker compose exec app sh` | Shell into the API container |
-| `docker compose ps` | Show service status |
+| --- | --- |
+| `npm run dev` | Start Vite dev server on port 5173 |
+| `npm run build` | Type-check and build for production (`dist/`, base `/dashboard/`) |
+| `npm run preview` | Preview the production build locally |
+| `npm run typecheck` | TypeScript check only |
+| `npm test` | Contract/unit tests (Node test runner) |
+| `npm run deploy` | Build and publish `dist/` with gh-pages |
 
-### Migrations
+## Production
 
-```bash
-# Run all pending migrations (Docker)
-docker compose exec app npx typeorm migration:run -d dist/data-source.j
+Production builds default to the production API
+`https://v1.apishoky.tech/api/v1` unless `VITE_API_BASE_URL` is set at
+build time. The GitHub Pages deployment serves the app under `/dashboard/`.
 
-# Revert last migration (Docker)
-docker compose exec app npx typeorm migration:revert -d dist/data-source.js
-
-# Run migrations (local dev)
-npm run migration:run
-
-# Generate a new migration (local dev)
-npm run migration:generate -- src/db/migrations/MyMigrationName
-```
-
----
-
-## Local Development (without Docker)
-
-```bash
-# 1. Install dependencies
-npm install
-
-# 2. Create .env (use localhost for DB_HOST and redis://localhost:6379 for REDIS_URL)
-cp .env.example .env
-
-# 3. Start MySQL and Redis locally
-# (ensure they're running on the ports specified in .env)
-
-# 4. Run migrations
-npm run migration:run
-
-# 5. Start in development mode (hot-reload)
-npm run start:dev
-```
-
----
-
-## API
-
-- **Base URL**: `http://localhost:3000/api/v1`
-- **Auth**: Bearer token in `Authorization` header
-- **Rate Limiting**: 5 requests / 60 seconds per controller
-
-### Key Endpoints
-
-| Method | Endpoint | Description |
-|---|---|---|
-| `GET` | `/api/v1` | Health check |
-| `POST` | `/api/v1/auth/login` | Login |
-| `POST` | `/api/v1/auth/signup-super-admin` | Initial super admin setup |
-| `GET` | `/api/v1/users` | List users (admin) |
-| `GET` | `/api/v1/courses` | List courses |
-
----
-
-## Project Structure
+## Project structure
 
 ```
 src/
-├── main.ts                    ← App bootstrap
-├── app.module.ts              ← Root module
-├── shared.module.ts           ← Shared providers (JWT, Auth, Cache)
-├── data-source.ts             ← TypeORM CLI data source
-├── config/                    ← Configuration factories
-├── db/
-│   ├── entities/              ← 14 TypeORM entities
-│   └── migrations/            ← 14 ordered migrations
-├── common/
-│   ├── guard/                 ← Auth, Roles, RateLimit guards
-│   ├── filters/               ← Global exception filter
-│   ├── interceptors/          ← Response format interceptor
-│   ├── decorator/             ← Custom decorators
-│   ├── pipes/                 ← Validation pipes
-│   └── utils/                 ← Email, Security, Upload, Cache services
-└── modules/
-    ├── auth/                  ← Authentication & authorization
-    ├── users/                 ← User management
-    ├── courses/               ← Course CRUD
-    ├── course-instructors/    ← Instructor assignment
-    ├── chapters/              ← Course chapters
-    ├── materials/             ← Learning materials
-    ├── assignments/           ← Assignments
-    ├── enrollment/            ← Student enrollment
-    ├── notifications/         ← Notifications
-    ├── dashboard/             ← Dashboard stats
-    └── student-profiles/      ← Student profiles
+  api/         API clients per resource (auth, courses, chapters, materials,
+               assignments, users, instructors, enrollment, notifications, ...)
+  auth/        Auth context, permissions, route guards
+  components/  Layout, UI primitives, file uploader
+  pages/       Login, dashboard, courses, users, student profiles,
+               notifications, profile
+  types/       Shared API types
+  utils/       Pagination adapters, formatting, validation
+test/          Contract tests for pagination/permission logic
 ```
 
----
-
-## Environment Variables
-
-See [`.env.example`](./.env.example) for the complete list with descriptions.
-
-| Variable | Required | Default | Description |
-|---|---|---|---|
-| `PORT` | No | `3000` | API server port |
-| `NODE_ENV` | No | `production` | Environment mode |
-| `CORS_ORIGIN` | **Yes** | — | Allowed CORS origins (comma-separated) |
-| `FRONTEND_DOMAIN` | **Yes** | — | Frontend URL for email links |
-| `DB_HOST` | **Yes** | — | MySQL host |
-| `DB_PORT` | No | `3306` | MySQL port |
-| `DB_USER` | **Yes** | — | MySQL username |
-| `DB_PASS` | No | — | MySQL password |
-| `DB_NAME` | **Yes** | — | MySQL database name |
-| `ACCESS_SECRET` | **Yes** | — | JWT access token secret |
-| `REFRESH_SECRET` | **Yes** | — | JWT refresh token secret |
-| `SET_PASSWORD_SECRET` | **Yes** | — | JWT set-password token secret |
-| `SALT_ROUNDS` | No | `12` | bcrypt cost factor |
-| `SMTP_HOST` | **Yes** | — | SMTP server host |
-| `SMTP_PORT` | No | `587` | SMTP server port |
-| `SMTP_USER` | **Yes** | — | SMTP username |
-| `SMTP_PASS` | **Yes** | — | SMTP password |
-| `CLOUDINARY_CLOUD_NAME` | **Yes** | — | Cloudinary cloud name |
-| `CLOUDINARY_API_KEY` | **Yes** | — | Cloudinary API key |
-| `CLOUDINARY_API_SECRET` | **Yes** | — | Cloudinary API secret |
-| `CLOUDINARY_CLOUD_FOLDER` | No | `HTI` | Cloudinary root folder |
-| `REDIS_URL` | **Yes** | — | Redis connection URL |
-
----
-
-## License
-
-UNLICENSED — Private project.
+API reference material kept in this repo: `openapi.yaml`,
+`API-COVERAGE.md`, `API_AUDIT_REPORT.md`, and the Postman collection.
