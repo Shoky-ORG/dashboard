@@ -1,9 +1,11 @@
 import { Inbox } from './Inbox';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/auth/AuthContext';
 import { can } from '@/auth/permissions';
 import React, { useState } from 'react';
 import { notificationsApi, SendNotificationParams } from '@/api/notifications';
+import { coursesApi } from '@/api/courses';
+import { allPages } from '@/utils/pagination';
 import { NotificationType, NotificationTargetType } from '@/types/api';
 import { Card, CardHeader, CardBody } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -26,6 +28,18 @@ export const NotificationsPage: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
+  const canSend = can('notifications.send', {user});
+  // Courses are known by their code (e.g. CS401), not numeric IDs, so the
+  // course target is picked from a dropdown showing "CODE — Title".
+  const coursesQuery = useQuery({
+    queryKey: ['courses', 'notification-targets'],
+    queryFn: async () => {
+      const rows = await allPages((page) => coursesApi.getCourses({ page, limit: 50 }));
+      return rows.sort((a, b) => a.code.localeCompare(b.code));
+    },
+    enabled: canSend && targetType === 'course_specific',
+  });
+
   const handleSendNotification = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !message.trim()) {
@@ -37,6 +51,9 @@ export const NotificationsPage: React.FC = () => {
       ? studentNumbersInput.split(',').map((s) => s.trim()).filter(Boolean)
       : undefined;
 
+    if (targetType === 'course_specific' && !courseId) {
+      setToast({message:'Choose a course by its code.',type:'error'}); return;
+    }
     if (targetType === 'specific_users' && (!parsedStudentNumbers?.length || parsedStudentNumbers.length > 500)) {
       setToast({message:'Enter between 1 and 500 student numbers.',type:'error'}); return;
     }
@@ -72,7 +89,7 @@ export const NotificationsPage: React.FC = () => {
 
       <h2>Notifications</h2>
       <Inbox />
-      {can('notifications.send', {user}) && <Card>
+      {canSend && <Card>
         <CardHeader title="Broadcast New Notification" subtitle="Configure notification content, target audience, and type" />
         <CardBody>
           <form onSubmit={handleSendNotification} className="modal-form-stack">
@@ -130,7 +147,31 @@ export const NotificationsPage: React.FC = () => {
             </div>
 
             {targetType === 'course_specific' && (
-              <Input label="Course ID" type="number" min={1} value={courseId} onChange={e=>setCourseId(e.target.value)} required />
+              <div className="shoky-input-group">
+                <label htmlFor="notification-course" className="input-label">Course</label>
+                <select id="notification-course"
+                  className="shoky-input"
+                  value={courseId}
+                  onChange={(e) => setCourseId(e.target.value)}
+                  required
+                  disabled={coursesQuery.isLoading || coursesQuery.isError || !coursesQuery.data?.length}
+                >
+                  <option value="">
+                    {coursesQuery.isLoading ? 'Loading courses…'
+                      : coursesQuery.isError ? 'Could not load courses'
+                      : coursesQuery.data?.length ? 'Choose a course by code'
+                      : 'No courses available'}
+                  </option>
+                  {coursesQuery.data?.map((course) => (
+                    <option key={course.id} value={course.id}>
+                      {course.code} — {course.title_en || course.title_ar}
+                    </option>
+                  ))}
+                </select>
+                {coursesQuery.isError
+                  ? <span className="input-error-msg">Failed to load the course list. <button type="button" onClick={() => coursesQuery.refetch()} style={{ background: 'none', border: 'none', padding: 0, color: 'inherit', textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}>Retry</button></span>
+                  : <span className="input-helper-msg">The notification goes to students enrolled in the selected course.</span>}
+              </div>
             )}
 
             {targetType === 'student_range' && <>
