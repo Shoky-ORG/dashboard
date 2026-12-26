@@ -86,7 +86,10 @@ export const coursesApi = {
     return res.data.data;
   },
 
-  deleteCourse: async (id: number): Promise<void> => {
-    await apiClient.delete(`/courses/${id}`);
+  deleteCourse: async (id: number, force = false): Promise<any> => {
+    const res = await apiClient.delete<ApiResponse<any>>(`/courses/${id}`, {
+      params: force ? { force: true } : undefined,
+    });
+    return res.data.data;
   },
 };

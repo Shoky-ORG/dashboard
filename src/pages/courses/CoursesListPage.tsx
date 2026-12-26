@@ -45,6 +45,13 @@ export const CoursesListPage: React.FC = () => {
   const [formIsActive, setFormIsActive] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Delete / force-delete state
+  const [deletingCourse, setDeletingCourse] = useState<Course | null>(null);
+  const [deleteConfirmCode, setDeleteConfirmCode] = useState('');
+  const [deleteBlockedMessage, setDeleteBlockedMessage] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const isSuperAdmin = user?.role?.name === 'super_admin';
+
   const requestNumber = React.useRef(0);
   const fetchCourses = useCallback(async (page: number = 1) => {
     const request = ++requestNumber.current;
@@ -150,15 +157,46 @@ export const CoursesListPage: React.FC = () => {
     }
   };
 
-  const handleDeleteCourse = async (id: number, code: string) => {
-    if (!window.confirm(`Are you sure you want to delete course ${code}?`)) return;
+  const handleOpenDeleteModal = (row: Course) => {
+    setDeletingCourse(row);
+    setDeleteConfirmCode('');
+    setDeleteBlockedMessage(null);
+  };
 
+  const handleCloseDeleteModal = () => {
+    if (isDeleting) return;
+    setDeletingCourse(null);
+    setDeleteConfirmCode('');
+    setDeleteBlockedMessage(null);
+  };
+
+  const handleConfirmDeleteCourse = async () => {
+    if (!deletingCourse || deleteConfirmCode.trim() !== deletingCourse.code) return;
+    const force = deleteBlockedMessage !== null;
+    setIsDeleting(true);
     try {
-      await coursesApi.deleteCourse(id);
-      setToast({ message: `Course ${code} deleted successfully`, type: 'success' });
+      await coursesApi.deleteCourse(deletingCourse.id, force);
+      setToast({
+        message: force
+          ? `Course ${deletingCourse.code} force-deleted with all its content`
+          : `Course ${deletingCourse.code} deleted successfully`,
+        type: 'success',
+      });
+      setDeletingCourse(null);
+      setDeleteConfirmCode('');
+      setDeleteBlockedMessage(null);
       fetchCourses(pagination.page);
     } catch (err: any) {
-      setToast({ message: typeof err === 'string' ? err : 'Failed to delete course', type: 'error' });
+      const message = typeof err === 'string' ? err : 'Failed to delete course';
+      if (!force && /active enrollments/i.test(message)) {
+        // Course has enrolled students: switch to force-delete confirmation.
+        setDeleteBlockedMessage(message);
+        setDeleteConfirmCode('');
+      } else {
+        setToast({ message, type: 'error' });
+      }
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -236,7 +274,7 @@ export const CoursesListPage: React.FC = () => {
             <Button
               aria-label="Delete course" variant="danger"
               size="sm"
-              onClick={() => handleDeleteCourse(row.id, row.code)}
+              onClick={() => handleOpenDeleteModal(row)}
               leftIcon={<Trash2 size={14} />}
             />
           </PermissionGate>
@@ -423,6 +461,72 @@ export const CoursesListPage: React.FC = () => {
             </Button>
           </div>
         </form>
+      </Modal>
+
+      {/* Delete / Force-delete Course Modal */}
+      <Modal
+        isOpen={deletingCourse !== null}
+        onClose={handleCloseDeleteModal}
+        title={deleteBlockedMessage ? 'Force Delete Course' : 'Delete Course'}
+        size="md"
+      >
+        {deletingCourse && (
+          <div className="modal-form-stack">
+            {deleteBlockedMessage ? (
+              <>
+                <p style={{ color: 'var(--danger, #e5484d)', fontWeight: 600 }}>
+                  ⚠️ {deleteBlockedMessage}
+                </p>
+                {isSuperAdmin ? (
+                  <p>
+                    Force-deleting will <strong>permanently</strong> remove this course and
+                    everything in it: enrolled students&apos; enrollments, chapters, materials,
+                    assignments, exams, announcements and instructors. Student accounts
+                    themselves are kept. This cannot be undone.
+                  </p>
+                ) : (
+                  <p>
+                    Only a <strong>super admin</strong> can force-delete a course that has
+                    enrolled students. Please ask a super admin, or remove the students
+                    from the course first.
+                  </p>
+                )}
+              </>
+            ) : (
+              <p>
+                Are you sure you want to delete course <strong>{deletingCourse.code}</strong>?
+                Its chapters, materials and assignments will be deleted permanently.
+              </p>
+            )}
+
+            {(!deleteBlockedMessage || isSuperAdmin) && (
+              <Input
+                label={`Type the course code (${deletingCourse.code}) to confirm`}
+                placeholder={deletingCourse.code}
+                value={deleteConfirmCode}
+                onChange={(e) => setDeleteConfirmCode(e.target.value)}
+                autoComplete="off"
+              />
+            )}
+
+            <div className="modal-actions-right">
+              <Button type="button" variant="outline" onClick={handleCloseDeleteModal} disabled={isDeleting}>
+                Cancel
+              </Button>
+              {(!deleteBlockedMessage || isSuperAdmin) && (
+                <Button
+                  type="button"
+                  variant="danger"
+                  isLoading={isDeleting}
+                  disabled={deleteConfirmCode.trim() !== deletingCourse.code}
+                  onClick={handleConfirmDeleteCourse}
+                >
+                  {deleteBlockedMessage ? 'Force Delete Permanently' : 'Delete Course'}
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
       </Modal>
     </div>
   );

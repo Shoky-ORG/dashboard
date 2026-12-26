@@ -2530,13 +2530,24 @@ paths:
       summary: Delete a course
       description: >
         Only course creator or SUPER_ADMIN can delete.
-        Cannot delete if there are active enrollments.
+        If there are active enrollments, normal delete returns 409 with counts.
+        SUPER_ADMIN only may pass ?force=true to force-delete the course with
+        all enrollments, chapters, materials, assignments, exams, announcements
+        and instructor links in one transaction (student accounts are kept).
+        Other roles passing force=true get 403.
         Decrements dashboard course_count.
       operationId: deleteCourse
       security:
         - BearerAuth: []
       parameters:
         - $ref: '#/components/parameters/IdParam'
+        - name: force
+          in: query
+          required: false
+          description: Force-delete despite active enrollments (super_admin only)
+          schema:
+            type: boolean
+            default: false
       responses:
         '200':
           description: Course deleted
@@ -2566,14 +2577,27 @@ paths:
                     data: null
                     timestamp: "2024-01-15T12:00:00.000Z"
                     path: "/api/v1/courses/1"
-                hasEnrollments:
+                forceNotSuperAdmin:
                   value:
                     success: false
                     statusCode: 403
-                    message: "Cannot delete course with active enrollments"
+                    message: "Only super admin can force-delete a course with active enrollments"
                     data: null
                     timestamp: "2024-01-15T12:00:00.000Z"
                     path: "/api/v1/courses/1"
+        '409':
+          description: Course has active enrollments (normal delete blocked; super admin may retry with ?force=true)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                success: false
+                statusCode: 409
+                message: "Cannot delete course with 3 active enrollments (2 chapters, 5 materials, 1 assignments). A super admin can force-delete it with ?force=true."
+                data: null
+                timestamp: "2024-01-15T12:00:00.000Z"
+                path: "/api/v1/courses/1"
         '404':
           $ref: '#/components/responses/404NotFound'
         '429':
