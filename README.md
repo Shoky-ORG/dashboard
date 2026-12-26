@@ -1,7 +1,8 @@
 # Shoky Dashboard — HTI LMS Staff Dashboard
 
 React 18 + Vite + TypeScript staff dashboard for the HTI LMS (Shoky-ORG).
-Deployed on GitHub Pages: https://shoky-org.github.io/dashboard/
+Deployed on Cloudflare Pages: https://dashboard.apishoky.tech/
+(legacy GitHub Pages mirror: https://shoky-org.github.io/dashboard/)
 
 ## Features
 
@@ -48,17 +49,50 @@ See `.env.example`. Never commit real credentials or tokens.
 | Command | Description |
 | --- | --- |
 | `npm run dev` | Start Vite dev server on port 5173 |
-| `npm run build` | Type-check and build for production (`dist/`, base `/dashboard/`) |
+| `npm run build` | Type-check and build for production (`dist/`, base `/` unless `VITE_BASE_PATH` is set) |
 | `npm run preview` | Preview the production build locally |
 | `npm run typecheck` | TypeScript check only |
 | `npm test` | Contract/unit tests (Node test runner) |
-| `npm run deploy` | Build and publish `dist/` with gh-pages |
+| `npm run deploy` | Legacy: build with `VITE_BASE_PATH=/dashboard/` and publish `dist/` with gh-pages |
 
 ## Production
 
 Production builds default to the production API
 `https://v1.apishoky.tech/api/v1` unless `VITE_API_BASE_URL` is set at
-build time. The GitHub Pages deployment serves the app under `/dashboard/`.
+build time.
+
+### Cloudflare Pages (primary)
+
+Connect this repository in the Cloudflare dashboard
+(Workers & Pages → Create → Pages → Connect to Git) with:
+
+| Setting | Value |
+| --- | --- |
+| Production branch | `main` |
+| Build command | `npm run build` |
+| Build output directory | `dist` |
+| Root directory | `/` (repository root) |
+
+Environment variables (optional; defaults already match production):
+
+| Variable | Value |
+| --- | --- |
+| `VITE_API_BASE_URL` | `https://v1.apishoky.tech/api/v1` |
+
+Do **not** set `VITE_BASE_PATH` on Cloudflare: the app is served from the
+domain root. SPA deep links/refresh are handled by `public/_redirects`
+(`/* /index.html 200`), which Vite copies into `dist/`.
+
+Custom domain: in the Pages project, Custom domains → Set up a custom
+domain → `dashboard.apishoky.tech`. If the `apishoky.tech` zone is in the
+same Cloudflare account, Cloudflare creates the DNS record automatically.
+
+### GitHub Pages (legacy)
+
+`npm run deploy` builds with `VITE_BASE_PATH=/dashboard/` and publishes
+`dist/` to the `gh-pages` branch, served at
+https://shoky-org.github.io/dashboard/. The build also emits `dist/404.html`
+as the SPA fallback for that host.
 
 ## Project structure
 

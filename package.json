@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "predeploy": "npm run build && cp dist/index.html dist/404.html",
+    "predeploy": "VITE_BASE_PATH=/dashboard/ npm run build && cp dist/index.html dist/404.html",
     "deploy": "gh-pages -d dist",
     "test": "node --test test/*.test.mjs",
     "typecheck": "tsc --noEmit"
