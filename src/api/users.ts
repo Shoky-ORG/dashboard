@@ -33,7 +33,21 @@ export interface BulkDeleteStudentsResult {
   deletedCount?: number;
 }
 
+export interface AssignableTa {
+  id: number;
+  fullName: string;
+  email: string;
+  department?: Department;
+}
+
 export const usersApi = {
+  // Doctors cannot list all users; this returns active TAs only (name/email)
+  // so they can pick a TA by name instead of typing a numeric user ID.
+  listTas: async (): Promise<AssignableTa[]> => {
+    const { data } = await apiClient.get<ApiResponse<AssignableTa[]>>('/users/tas');
+    return data.data ?? [];
+  },
+
   listRoles: async () => {
     const { data } = await apiClient.get<ApiResponse<{ id: number; name: RoleEnum }[]>>('/users/roles');
     return data.data;

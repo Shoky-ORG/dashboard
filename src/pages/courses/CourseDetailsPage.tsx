@@ -7,7 +7,7 @@ import { materialsApi, CreateMaterialParams } from '@/api/materials';
 import { assignmentsApi, CreateAssignmentParams } from '@/api/assignments';
 import { allPages } from '@/utils/pagination';
 import { EnrollmentRow, enrollmentApi } from '@/api/enrollment';
-import { usersApi } from '@/api/users';
+import { usersApi, AssignableTa } from '@/api/users';
 import {
   Course,
   CourseInstructor,
@@ -105,6 +105,9 @@ export const CourseDetailsPage: React.FC = () => {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [staffUsers, setStaffUsers] = useState<User[]>([]);
+  const [taUsers, setTaUsers] = useState<AssignableTa[]>([]);
+  const [taLoading, setTaLoading] = useState(false);
+  const [taError, setTaError] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState<{ title: string; message: string; action: () => Promise<void> } | null>(null);
 
   // Calculate instructor role in course for current user
@@ -169,8 +172,22 @@ export const CourseDetailsPage: React.FC = () => {
     }
   };
 
+  // Doctors pick a TA by name/email from the TA-only list endpoint.
+  const fetchTaUsers = async () => {
+    setTaLoading(true);
+    setTaError(null);
+    try {
+      setTaUsers(await usersApi.listTas());
+    } catch (e) {
+      setTaError(typeof e === 'string' ? e : 'Failed to load teaching assistants');
+    } finally {
+      setTaLoading(false);
+    }
+  };
+
   const handleOpenAssignModal = () => {
-    if (currentUser?.role.name !== 'doctor') fetchStaffUsers();
+    if (currentUser?.role.name === 'doctor') fetchTaUsers();
+    else fetchStaffUsers();
     setAssignUserId('');
     setAssignRole(currentUser?.role?.name === 'doctor' ? 'ta' : 'doctor');
     setIsAssignModalOpen(true);
@@ -843,7 +860,32 @@ export const CourseDetailsPage: React.FC = () => {
         <form onSubmit={handleAssignInstructor} className="modal-form-stack">
           <div className="shoky-input-group">
             <label className="input-label">Select Staff Member</label>
-            {currentUser?.role.name === 'doctor' ? <Input label="TA user ID" type="number" min={1} value={assignUserId} onChange={e=>setAssignUserId(e.target.value)} required /> : <select
+            {currentUser?.role.name === 'doctor' ? (
+              <>
+                <select
+                  className="shoky-input"
+                  value={assignUserId}
+                  onChange={(e) => setAssignUserId(e.target.value)}
+                  required
+                  disabled={taLoading || !!taError || taUsers.length === 0}
+                  aria-label="Teaching Assistant"
+                >
+                  <option value="">
+                    {taLoading ? 'Loading teaching assistants…' : taError ? 'Could not load teaching assistants' : taUsers.length === 0 ? 'No active teaching assistants' : '-- Choose Teaching Assistant --'}
+                  </option>
+                  {taUsers.map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.fullName} (TA) - {u.email}
+                    </option>
+                  ))}
+                </select>
+                {taError && (
+                  <button type="button" className="input-helper" onClick={fetchTaUsers} style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', textDecoration: 'underline' }}>
+                    {taError} — Retry
+                  </button>
+                )}
+              </>
+            ) : <select
               className="shoky-input"
               value={assignUserId}
               onChange={(e) => setAssignUserId(e.target.value)}
