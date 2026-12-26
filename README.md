@@ -17,7 +17,7 @@ Deployed on Cloudflare Pages: https://dashboard.apishoky.tech/
 ## Tech stack
 
 - React 18, React Router 6, TanStack React Query 5, Axios, Lucide icons
-- Vite 5, TypeScript 5
+- Vite 6, TypeScript 5
 - Backend: NestJS + TypeORM + MySQL + Redis (separate Backend-HTI service)
 
 ## Prerequisites
