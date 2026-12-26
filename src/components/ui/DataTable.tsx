@@ -64,7 +64,7 @@ export function DataTable<T>({
                     : (row[col.accessor] as React.ReactNode);
 
                 return (
-                  <td key={idx} style={{ textAlign: col.align || 'left' }}>
+                  <td key={idx} data-label={col.header} style={{ textAlign: col.align || 'left' }}>
                     {content}
                   </td>
                 );

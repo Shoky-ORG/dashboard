@@ -48,3 +48,25 @@
 .clickable-row {
   cursor: pointer;
 }
+
+/* Phones: a wide table clipped inside a sideways scroller hides columns
+   and row actions. Stack each row as a labelled card instead. */
+@media (max-width: 700px) {
+  .table-responsive { overflow-x: visible; }
+  .shoky-table, .shoky-table tbody, .shoky-table tr, .shoky-table td { display: block; width: 100%; }
+  .shoky-table thead { display: none; }
+  .shoky-table tbody tr { padding: 8px 0; border-bottom: 1px solid var(--border-subtle); }
+  .shoky-table tbody tr:last-child { border-bottom: none; }
+  .shoky-table td {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; padding: 7px 14px; border-bottom: none; text-align: end;
+  }
+  .shoky-table td::before {
+    content: attr(data-label);
+    flex: none; padding-top: 2px;
+    font-size: 11px; font-weight: 600; letter-spacing: 0.05em;
+    text-transform: uppercase; color: var(--text-muted); text-align: start;
+  }
+  .shoky-table td > * { min-width: 0; overflow-wrap: anywhere; }
+  .shoky-table td .shoky-btn { flex: none; }
+}

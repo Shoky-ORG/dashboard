@@ -325,3 +325,33 @@
   .assign-footer { justify-content: stretch; }
   .assign-footer > * { flex: 1; }
 }
+
+@media (max-width: 700px) {
+  .instructors-grid, .assignments-grid { grid-template-columns: minmax(0, 1fr); }
+  /* Instructor row: avatar was squashed to an ellipse and the Remove
+     button overflowed the card. Wrap actions onto their own row. */
+  .instructor-card { flex-wrap: wrap; padding: 16px; }
+  .inst-avatar-large { flex: none; }
+  .inst-info { flex: 1 1 150px; min-width: 0; }
+  .inst-name-title, .inst-email { overflow-wrap: anywhere; }
+  .instructor-card > .shoky-btn { flex: 1 1 130px; min-height: 40px; }
+
+  /* Chapters heading + Add Chapter button stack instead of squeezing. */
+  .chapters-section-header { flex-direction: column; align-items: stretch !important; gap: 12px; }
+  .chapters-section-header .shoky-btn { width: 100%; min-height: 44px; }
+
+  /* Chapter card header: title full width, actions wrap below it. */
+  .chapter-card .card-header { flex-direction: column; gap: 12px; }
+  .chapter-card .card-header > div:last-child { width: 100%; justify-content: flex-start; }
+  .chapter-card .card-header .shoky-btn { min-height: 40px; }
+
+  /* Material row: title was squeezed to a word-per-line column between
+     the icon and the edit/delete buttons. Give it the full row and move
+     the actions underneath. */
+  .material-item { flex-wrap: wrap; }
+  .material-icon { flex: none; }
+  .material-info { flex: 1 1 calc(100% - 48px); min-width: 0; }
+  .material-title { overflow-wrap: anywhere; }
+  .material-actions { margin-inline-start: auto; }
+  .material-actions .shoky-btn { min-width: 44px; min-height: 44px; }
+}

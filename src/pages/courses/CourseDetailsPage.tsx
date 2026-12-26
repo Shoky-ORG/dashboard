@@ -652,7 +652,7 @@ export const CourseDetailsPage: React.FC = () => {
       {/* TAB 4: CHAPTERS & MATERIALS */}
       {activeTab === 'chapters' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div className="chapters-section-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div>
               <h3 style={{ fontSize: '18px', fontWeight: 600 }}>Course Chapters & Learning Materials</h3>
               <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Organize curriculum into chapters and upload files or links</p>
@@ -733,7 +733,7 @@ export const CourseDetailsPage: React.FC = () => {
                               )}
                             </div>
                           </div>
-                          <div style={{ display: 'flex', gap: '4px' }}>
+                          <div className="material-actions" style={{ display: 'flex', gap: '4px' }}>
                             <PermissionGate action="materials.update" context={{ownerId: mat.uploader?.id ?? undefined}}>
                               <Button
                                 aria-label="Edit material" variant="ghost"

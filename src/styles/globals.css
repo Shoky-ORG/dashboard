@@ -105,3 +105,23 @@ button, input, select, textarea {
   .modal-form-stack > div[style*="grid-template-columns"] { grid-template-columns:1fr !important; }
   .header-right { gap:4px; }
 }
+
+@media (max-width: 700px) {
+  /* Two stat cards per row instead of one huge full-width card each. */
+  .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .shoky-card { padding: 16px; }
+  .page-header-title { font-size: 21px; }
+  /* Filters: search takes the full row, selects share the next row and
+     get proper tap height. */
+  .table-filter-bar { gap: 10px; }
+  .search-input-wrapper { flex: 1 1 100%; width: auto; }
+  .select-filter-wrapper, .table-filter-bar > div:not(.search-input-wrapper) { flex: 1 1 140px; }
+  .table-filter-bar select { width: 100%; }
+  .select-filter-wrapper .shoky-select { width: 100%; height: 44px; }
+  .table-filter-bar select { min-height: 44px; }
+  /* 16px form text stops iOS Safari auto-zooming on focus. */
+  .shoky-input, select, textarea { font-size: 16px; }
+  .pagination-wrapper { flex-wrap: wrap; gap: 10px; padding: 12px 14px; }
+  .modal-backdrop { padding: 12px; }
+  .modal-header { padding: 16px; }
+}
