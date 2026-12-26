@@ -19,7 +19,7 @@ export const ForgotPasswordPage: React.FC<{ activation?: boolean }> = ({ activat
 
     setIsSubmitting(true);
     try {
-      await (activation ? authApi.verifyEmailStaff : authApi.forgotPassword)(email);
+      await (activation ? authApi.verifyEmailStaff : authApi.forgotPassword)(email.trim());
       setSuccess(true);
     } catch (err: any) {
       setError(typeof err === 'string' ? err : 'Failed to request password reset.');
@@ -37,7 +37,7 @@ export const ForgotPasswordPage: React.FC<{ activation?: boolean }> = ({ activat
         </div>
 
         {error && (
-          <div className="login-error-alert">
+          <div className="login-error-alert" role="alert">
             <AlertCircle size={18} />
             <span>{error}</span>
           </div>
@@ -58,7 +58,7 @@ export const ForgotPasswordPage: React.FC<{ activation?: boolean }> = ({ activat
           <form onSubmit={handleSubmit} className="login-form">
             <Input
               label="Staff Email"
-              type="email"
+              type="email" autoComplete="email" inputMode="email"
               placeholder="name@hti.edu.eg"
               value={email}
               onChange={(e) => setEmail(e.target.value)}

@@ -10,10 +10,11 @@ export const AppLayout: React.FC = () => {
 
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#main-content">Skip to content</a>
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <div className="app-main-viewport">
         <Header onToggleSidebar={() => setSidebarOpen((prev) => !prev)} />
-        <main className="app-content-container">
+        <main id="main-content" className="app-content-container">
           <ErrorBoundary>
             <Outlet />
           </ErrorBoundary>

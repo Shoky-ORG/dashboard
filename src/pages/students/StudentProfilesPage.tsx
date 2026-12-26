@@ -8,6 +8,7 @@ import { Pagination } from '@/components/ui/Pagination';
 import { Input } from '@/components/ui/Input';
 import { DepartmentBadge, Badge } from '@/components/ui/Badge';
 import { Toast } from '@/components/ui/Toast';
+import { useDebouncedValue } from '@/utils/useDebouncedValue';
 import { Search } from 'lucide-react';
 
 export const StudentProfilesPage: React.FC = () => {
@@ -20,6 +21,7 @@ export const StudentProfilesPage: React.FC = () => {
   });
 
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search);
   const [departmentFilter, setDepartmentFilter] = useState<Department | ''>('');
   const [trackFilter, setTrackFilter] = useState<Track | ''>('');
   const [isLoading, setIsLoading] = useState(true);
@@ -33,7 +35,7 @@ export const StudentProfilesPage: React.FC = () => {
       const res = await studentProfilesApi.findAllStudentProfiles({
         page,
         limit: 10,
-        search: search.trim() || undefined,
+        search: debouncedSearch.trim() || undefined,
         department: departmentFilter || undefined,
         track: trackFilter || undefined,
       });
@@ -46,7 +48,7 @@ export const StudentProfilesPage: React.FC = () => {
     } finally {
       if (request === requestNumber.current) setIsLoading(false);
     }
-  }, [search, departmentFilter, trackFilter]);
+  }, [debouncedSearch, departmentFilter, trackFilter]);
 
   useEffect(() => {
     fetchProfiles(1);
@@ -100,6 +102,7 @@ export const StudentProfilesPage: React.FC = () => {
             <div className="table-filter-bar">
               <div className="search-input-wrapper">
                 <Input
+                  aria-label="Search student profiles"
                   placeholder="Search student number or name..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -108,6 +111,7 @@ export const StudentProfilesPage: React.FC = () => {
               </div>
 
               <select
+                aria-label="Filter by department"
                 className="shoky-select"
                 value={departmentFilter}
                 onChange={(e) => setDepartmentFilter(e.target.value as Department | '')}
@@ -119,6 +123,7 @@ export const StudentProfilesPage: React.FC = () => {
               </select>
 
               <select
+                aria-label="Filter by track"
                 className="shoky-select"
                 value={trackFilter}
                 onChange={(e) => setTrackFilter(e.target.value as Track | '')}

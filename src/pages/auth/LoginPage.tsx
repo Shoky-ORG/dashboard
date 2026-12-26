@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '@/auth/AuthContext';
 import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
@@ -9,6 +9,7 @@ import './LoginPage.css';
 export const LoginPage: React.FC = () => {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -26,8 +27,10 @@ export const LoginPage: React.FC = () => {
 
     setIsSubmitting(true);
     try {
-      await login({ email, password });
-      navigate('/dashboard');
+      await login({ email: email.trim(), password });
+      // Return to the page the guard redirected from (internal paths only).
+      const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname;
+      navigate(from && from.startsWith('/') && !from.startsWith('//') ? from : '/dashboard', { replace: true });
     } catch (err: any) {
       setError(typeof err === 'string' ? err : 'Invalid login credentials.');
     } finally {
@@ -47,7 +50,7 @@ export const LoginPage: React.FC = () => {
         </div>
 
         {error && (
-          <div className="login-error-alert">
+          <div className="login-error-alert" role="alert">
             <AlertCircle size={18} />
             <span>{error}</span>
           </div>
@@ -56,7 +59,7 @@ export const LoginPage: React.FC = () => {
         <form onSubmit={handleSubmit} className="login-form">
           <Input
             label="Staff Email Address"
-            type="email"
+            type="email" autoComplete="username" inputMode="email"
             placeholder="name@hti.edu.eg"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -66,7 +69,7 @@ export const LoginPage: React.FC = () => {
 
           <Input
             label="Password"
-            type="password"
+            type="password" autoComplete="current-password"
             placeholder="••••••••••••"
             value={password}
             onChange={(e) => setPassword(e.target.value)}

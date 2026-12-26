@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { DepartmentBadge, Badge } from '@/components/ui/Badge';
 import { Toast } from '@/components/ui/Toast';
+import { useDebouncedValue } from '@/utils/useDebouncedValue';
 import { Plus, Search, ExternalLink, Edit2, Trash2 } from 'lucide-react';
 import './CoursesListPage.css';
 
@@ -27,6 +28,7 @@ export const CoursesListPage: React.FC = () => {
     totalPages: 1,
   });
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search);
   const [departmentFilter, setDepartmentFilter] = useState<Department | ''>('');
   const [isLoading, setIsLoading] = useState(true);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
@@ -60,7 +62,7 @@ export const CoursesListPage: React.FC = () => {
       const res = await coursesApi.getCourses({
         page,
         limit: 10,
-        search: search.trim() || undefined,
+        search: debouncedSearch.trim() || undefined,
         department: departmentFilter || undefined,
       });
       if (request !== requestNumber.current) return;
@@ -72,7 +74,7 @@ export const CoursesListPage: React.FC = () => {
     } finally {
       if (request === requestNumber.current) setIsLoading(false);
     }
-  }, [search, departmentFilter]);
+  }, [debouncedSearch, departmentFilter]);
 
   useEffect(() => {
     fetchCourses(1);
@@ -112,8 +114,13 @@ export const CoursesListPage: React.FC = () => {
 
   const handleSaveCourse = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formTitleAr || !formCode) {
+    if (!formTitleAr.trim() || !formCode.trim()) {
       setToast({ message: 'Course Code and Arabic Title are required.', type: 'error' });
+      return;
+    }
+    const creditHours = Number(formCreditHours);
+    if (!Number.isInteger(creditHours) || creditHours < 1) {
+      setToast({ message: 'Credit hours must be a positive whole number.', type: 'error' });
       return;
     }
 
@@ -125,10 +132,10 @@ export const CoursesListPage: React.FC = () => {
           title_ar: formTitleAr,
           title_en: formTitleEn || undefined,
           department: formDepartment,
-          credit_hours: Number(formCreditHours) || 3,
+          credit_hours: creditHours,
           academic_year: Number(formAcademicYear) || 1,
           semester: Number(formSemester) || 1,
-          description: formDescription || undefined,
+          description: formDescription.trim() || undefined,
           is_active: formIsActive,
         };
         await coursesApi.updateCourse(editingCourse.id, updatePayload);
@@ -139,7 +146,7 @@ export const CoursesListPage: React.FC = () => {
           title_ar: formTitleAr,
           title_en: formTitleEn || undefined,
           department: formDepartment,
-          credit_hours: Number(formCreditHours) || 3,
+          credit_hours: creditHours,
           academic_year: Number(formAcademicYear) || 1,
           semester: Number(formSemester) || 1,
           description: formDescription || undefined,
@@ -263,7 +270,7 @@ export const CoursesListPage: React.FC = () => {
 
           <PermissionGate action="courses.update" context={{ course: row }}>
             <Button
-              aria-label="Edit " variant="ghost"
+              aria-label={`Edit course ${row.code}`} variant="ghost"
               size="sm"
               onClick={() => handleOpenEditModal(row)}
               leftIcon={<Edit2 size={14} />}
@@ -272,7 +279,7 @@ export const CoursesListPage: React.FC = () => {
 
           <PermissionGate action="courses.delete" context={{ course: row }}>
             <Button
-              aria-label="Delete course" variant="danger"
+              aria-label={`Delete course ${row.code}`} variant="danger"
               size="sm"
               onClick={() => handleOpenDeleteModal(row)}
               leftIcon={<Trash2 size={14} />}
@@ -308,6 +315,7 @@ export const CoursesListPage: React.FC = () => {
             <div className="table-filter-bar">
               <div className="search-input-wrapper">
                 <Input
+                  aria-label="Search courses"
                   placeholder="Search course code or title..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -317,6 +325,7 @@ export const CoursesListPage: React.FC = () => {
 
               <div className="select-filter-wrapper">
                 <select
+                  aria-label="Filter by department"
                   className="shoky-select"
                   value={departmentFilter}
                   onChange={(e) => setDepartmentFilter(e.target.value as Department | '')}
@@ -396,7 +405,7 @@ export const CoursesListPage: React.FC = () => {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px' }}>
             <Input
               label="Credit Hours *"
-              type="number"
+              type="number" min={1} step={1}
               value={formCreditHours}
               onChange={(e) => setFormCreditHours(e.target.value)}
               required

@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { Lock, AlertCircle, CheckCircle2 } from 'lucide-react';
 import './LoginPage.css';
+import { validatePasswordStrength } from '@/utils/validation';
 
 export const ResetPasswordPage: React.FC<{ activation?: boolean }> = ({ activation }) => {
   const { sessionId: pathToken } = useParams<{ sessionId: string }>();
@@ -26,6 +27,8 @@ export const ResetPasswordPage: React.FC<{ activation?: boolean }> = ({ activati
       return;
     }
 
+    const strengthError = validatePasswordStrength(password);
+    if (strengthError) { setError(strengthError); return; }
     if (password !== confirmPassword) {
       setError('Passwords do not match.');
       return;
@@ -51,7 +54,7 @@ export const ResetPasswordPage: React.FC<{ activation?: boolean }> = ({ activati
         </div>
 
         {error && (
-          <div className="login-error-alert">
+          <div className="login-error-alert" role="alert">
             <AlertCircle size={18} />
             <span>{error}</span>
           </div>

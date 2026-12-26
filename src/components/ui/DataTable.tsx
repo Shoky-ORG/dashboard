@@ -42,6 +42,7 @@ export function DataTable<T>({
           <tr>
             {columns.map((col, idx) => (
               <th
+                scope="col"
                 key={idx}
                 style={{ width: col.width, textAlign: col.align || 'left' }}
               >

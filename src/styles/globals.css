@@ -125,3 +125,5 @@ button, input, select, textarea {
   .modal-backdrop { padding: 12px; }
   .modal-header { padding: 16px; }
 }
+.skip-link { position:absolute; left:-9999px; top:0; z-index:100; background:var(--surface-card); color:var(--primary); padding:10px 16px; border-radius:0 0 8px 0; font-weight:600; }
+.skip-link:focus { left:0; }

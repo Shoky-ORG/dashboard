@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { RoleBadge, DepartmentBadge } from '@/components/ui/Badge';
 import { Toast } from '@/components/ui/Toast';
+import { validatePasswordStrength } from '@/utils/validation';
 import { User, Lock } from 'lucide-react';
 
 export const ProfilePage: React.FC = () => {
@@ -27,7 +28,7 @@ export const ProfilePage: React.FC = () => {
 
     setIsUpdatingProfile(true);
     try {
-      await usersApi.updateProfile({ fullName });
+      await usersApi.updateProfile({ fullName: fullName.trim() });
       await refreshProfile();
       setToast({ message: 'Profile updated successfully', type: 'success' });
     } catch (err: any) {
@@ -41,6 +42,12 @@ export const ProfilePage: React.FC = () => {
     e.preventDefault();
     if (!currentPassword || !newPassword || !confirmPassword) return;
 
+    const strengthError = validatePasswordStrength(newPassword);
+    if (strengthError) { setToast({ message: strengthError, type: 'error' }); return; }
+    if (newPassword === currentPassword) {
+      setToast({ message: 'New password must be different from the current password.', type: 'error' });
+      return;
+    }
     if (newPassword !== confirmPassword) {
       setToast({ message: 'New password and confirm password do not match.', type: 'error' });
       return;
@@ -125,7 +132,7 @@ export const ProfilePage: React.FC = () => {
           <form onSubmit={handleChangePassword} className="modal-form-stack">
             <Input
               label="Current Password"
-              type="password"
+              type="password" autoComplete="current-password"
               placeholder="••••••••••••"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
@@ -135,7 +142,7 @@ export const ProfilePage: React.FC = () => {
 
             <Input
               label="New Password"
-              type="password"
+              type="password" autoComplete="new-password"
               placeholder="••••••••••••"
               minLength={8} value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
@@ -145,7 +152,7 @@ export const ProfilePage: React.FC = () => {
 
             <Input
               label="Confirm New Password"
-              type="password"
+              type="password" autoComplete="new-password"
               placeholder="••••••••••••"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}

@@ -18,12 +18,15 @@ export interface TabsProps {
 
 export const Tabs: React.FC<TabsProps> = ({ tabs, activeTab, onChange, className }) => {
   return (
-    <div className={clsx('shoky-tabs-bar', className)}>
+    <div className={clsx('shoky-tabs-bar', className)} role="tablist">
       {tabs.map((tab) => {
         const isActive = tab.id === activeTab;
         return (
           <button
             key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={isActive}
             className={clsx('tab-item', isActive && 'active')}
             onClick={() => onChange(tab.id)}
           >

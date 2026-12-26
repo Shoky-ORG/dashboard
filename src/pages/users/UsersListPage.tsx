@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/Input';
 import { Modal } from '@/components/ui/Modal';
 import { RoleBadge, DepartmentBadge, Badge } from '@/components/ui/Badge';
 import { Toast } from '@/components/ui/Toast';
+import { useDebouncedValue } from '@/utils/useDebouncedValue';
 import { UserPlus, Search, Edit2, Trash2, Mail, User as UserIcon } from 'lucide-react';
 import './UsersListPage.css';
 
@@ -30,6 +31,7 @@ export const UsersListPage: React.FC = () => {
   });
 
   const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search);
   const [roleFilter, setRoleFilter] = useState('');
   const [departmentFilter, setDepartmentFilter] = useState<Department | ''>('');
   const [isLoading, setIsLoading] = useState(true);
@@ -58,7 +60,7 @@ export const UsersListPage: React.FC = () => {
       const res = await usersApi.getUsers({
         page,
         limit: 10,
-        search: search.trim() || undefined,
+        search: debouncedSearch.trim() || undefined,
         roleId: roleFilter ? Number(roleFilter) : undefined,
         department: departmentFilter || undefined,
       });
@@ -71,7 +73,7 @@ export const UsersListPage: React.FC = () => {
     } finally {
       if (request === requestNumber.current) setIsLoading(false);
     }
-  }, [search, roleFilter, departmentFilter]);
+  }, [debouncedSearch, roleFilter, departmentFilter]);
 
   useEffect(() => {
     fetchUsers(1);
@@ -96,7 +98,7 @@ export const UsersListPage: React.FC = () => {
 
     setIsSubmitting(true);
     try {
-      const payload = { fullName: staffFullName, email: staffEmail, department: staffDepartment };
+      const payload = { fullName: staffFullName.trim(), email: staffEmail.trim(), department: staffDepartment };
       if (createModalType === 'admin') await authApi.createAdmin(payload);
       else if (createModalType === 'doctor') await authApi.createDoctor(payload);
       else if (createModalType === 'ta') await authApi.createTa(payload);
@@ -130,8 +132,8 @@ export const UsersListPage: React.FC = () => {
     setIsSubmitting(true);
     try {
       await usersApi.updateUser(editingUser.id, {
-        fullName: editFullName,
-        email: editEmail,
+        fullName: editFullName.trim(),
+        email: editEmail.trim(),
         department: editDepartment,
         roleId: Number(editRoleId),
         isActive: editIsActive,
@@ -268,6 +270,7 @@ export const UsersListPage: React.FC = () => {
             <div className="table-filter-bar">
               <div className="search-input-wrapper">
                 <Input
+                  aria-label="Search users"
                   placeholder="Search name or email..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -276,6 +279,7 @@ export const UsersListPage: React.FC = () => {
               </div>
 
               <select
+                aria-label="Filter by role"
                 className="shoky-select"
                 value={roleFilter}
                 onChange={(e) => setRoleFilter(e.target.value as RoleEnum | '')}
@@ -285,6 +289,7 @@ export const UsersListPage: React.FC = () => {
               </select>
 
               <select
+                aria-label="Filter by department"
                 className="shoky-select"
                 value={departmentFilter}
                 onChange={(e) => setDepartmentFilter(e.target.value as Department | '')}

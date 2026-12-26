@@ -73,7 +73,7 @@ export function extractApiErrorMessage(error: any): string {
   if (typeof error === 'string') return error;
   if (error?.response?.data?.message) {
     const msg = error.response.data.message;
-    return Array.isArray(msg) ? msg[0] : msg;
+    return Array.isArray(msg) ? msg.join(' ') : msg;
   }
   if (error?.message) return error.message;
   return 'An unexpected error occurred. Please try again.';

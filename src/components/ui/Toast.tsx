@@ -9,6 +9,13 @@ export interface ToastProps {
 }
 
 export const Toast: React.FC<ToastProps> = ({ message, type = 'info', onClose }) => {
+  // Success/info toasts dismiss themselves; errors stay until dismissed
+  // so staff do not miss a failure message.
+  React.useEffect(() => {
+    if (type === 'error') return;
+    const timer = setTimeout(onClose, 5000);
+    return () => clearTimeout(timer);
+  }, [type, onClose]);
   const icons = {
     success: <CheckCircle2 size={18} className="toast-icon success" />,
     error: <AlertCircle size={18} className="toast-icon error" />,

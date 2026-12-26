@@ -15,7 +15,7 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
   onRetry,
 }) => {
   return (
-    <div className="state-container error-state">
+    <div className="state-container error-state" role="alert">
       <div className="state-icon error"><AlertTriangle size={40} /></div>
       <h4 className="state-title">{title}</h4>
       <p className="state-desc">{message}</p>

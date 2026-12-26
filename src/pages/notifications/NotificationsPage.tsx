@@ -48,7 +48,7 @@ export const NotificationsPage: React.FC = () => {
     }
 
     const parsedStudentNumbers = studentNumbersInput
-      ? studentNumbersInput.split(',').map((s) => s.trim()).filter(Boolean)
+      ? [...new Set(studentNumbersInput.split(',').map((s) => s.trim()).filter(Boolean))]
       : undefined;
 
     if (targetType === 'course_specific' && !courseId) {
@@ -57,11 +57,23 @@ export const NotificationsPage: React.FC = () => {
     if (targetType === 'specific_users' && (!parsedStudentNumbers?.length || parsedStudentNumbers.length > 500)) {
       setToast({message:'Enter between 1 and 500 student numbers.',type:'error'}); return;
     }
+    if (targetType === 'student_range') {
+      const from = Number(first), to = Number(last);
+      if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to < from) {
+        setToast({message:'Enter a valid student number range (first number must not exceed the last).',type:'error'}); return;
+      }
+    }
+    // A broadcast cannot be unsent; confirm the audience explicitly.
+    const audience = targetType === 'all' ? 'ALL system users'
+      : targetType === 'course_specific' ? 'students enrolled in the selected course'
+      : targetType === 'student_range' ? `student numbers ${first} to ${last}`
+      : `${parsedStudentNumbers?.length} specific student(s)`;
+    if (!window.confirm(`Send "${title.trim()}" to ${audience}? This cannot be undone.`)) return;
     setIsSubmitting(true);
     try {
       const payload: SendNotificationParams = {
-        title,
-        message,
+        title: title.trim(),
+        message: message.trim(),
         type,
         target_type: targetType,
         course_id: targetType === 'course_specific' ? Number(courseId) : undefined,

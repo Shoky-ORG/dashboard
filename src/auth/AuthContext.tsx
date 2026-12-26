@@ -26,14 +26,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let active = true;
     const clear = () => { active = false; cache.clear(); setUser(null); setLoading(false); };
     window.addEventListener('shoky-logout', clear);
+    // Keep tabs in sync: signing out (or in as someone else) in another
+    // tab must not leave this tab showing the old session.
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== 'shoky_refresh_token') return;
+      if (!event.newValue) clear();
+      else if (event.oldValue !== event.newValue) { setLoading(true); setAttempt(n => n + 1); }
+    };
+    window.addEventListener('storage', onStorage);
     if (localStorage.getItem('shoky_access_token')) {
       usersApi.getProfile().then(profile => {
         if (active && profile.role.name !== 'student') setUser(profile);
         else if (active) handleLogout();
-      }).catch(error => { if (active) setRestoreError(String(error)); })
+      }).catch(error => {
+        // If the session was already cleared (e.g. refresh token rejected),
+        // go straight to sign-in instead of a restore-error screen.
+        if (active && localStorage.getItem('shoky_access_token')) setRestoreError(String(error));
+      })
         .finally(() => { if (active) setLoading(false); });
     } else setLoading(false);
-    return () => { active = false; window.removeEventListener('shoky-logout', clear); };
+    return () => { active = false; window.removeEventListener('shoky-logout', clear); window.removeEventListener('storage', onStorage); };
   }, [cache,attempt]);
 
   async function login(params: LoginParams) {

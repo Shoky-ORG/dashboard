@@ -19,10 +19,13 @@ export const Button: React.FC<ButtonProps> = ({
   rightIcon,
   className,
   disabled,
+  type = 'button',
   ...props
 }) => {
   return (
     <button
+      type={type}
+      aria-busy={isLoading || undefined}
       className={clsx('shoky-btn', `btn-${variant}`, `btn-${size}`, isLoading && 'btn-loading', className)}
       disabled={disabled || isLoading}
       {...props}
