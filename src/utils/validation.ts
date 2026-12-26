@@ -1,4 +1,4 @@
-export const HTI_STAFF_EMAIL_REGEX = /^(\d+|[a-zA-Z]+)@hti\.edu\.eg$/;
+export const HTI_STAFF_EMAIL_REGEX = /^[a-zA-Z0-9]+([._-][a-zA-Z0-9]+)*@hti\.edu\.eg$/;
 
 export function isValidHtiStaffEmail(email: string): boolean {
   return HTI_STAFF_EMAIL_REGEX.test(email.trim());

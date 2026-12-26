@@ -4,6 +4,7 @@ import { usersApi } from '@/api/users';
 import { authApi } from '@/api/auth';
 import { User, RoleEnum, Department, NormalizedPagination } from '@/types/api';
 import { can } from '@/auth/permissions';
+import { isValidHtiStaffEmail } from '@/utils/validation';
 import { useAuth } from '@/auth/AuthContext';
 import { PermissionGate } from '@/components/common/PermissionGate';
 import { Card, CardHeader, CardBody } from '@/components/ui/Card';
@@ -88,7 +89,7 @@ export const UsersListPage: React.FC = () => {
     e.preventDefault();
     if (!staffFullName || !staffEmail) return;
 
-    if (!staffEmail.endsWith('@hti.edu.eg')) {
+    if (!isValidHtiStaffEmail(staffEmail)) {
       setToast({ message: 'Staff email must be a valid @hti.edu.eg domain.', type: 'error' });
       return;
     }
