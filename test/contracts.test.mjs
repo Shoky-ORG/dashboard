@@ -4,7 +4,7 @@ import { createServer } from 'vite';
 
 let server, lists, permissions, validation, format;
 before(async () => {
-  server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  server = await createServer({ server: { middlewareMode: true }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
   lists = await server.ssrLoadModule('/src/utils/pagination.ts');
   permissions = await server.ssrLoadModule('/src/auth/permissions.ts');
   validation = await server.ssrLoadModule('/src/utils/validation.ts');
