@@ -11,13 +11,16 @@ export default defineConfig(() => ({
   plugins: [
     react(),
     {
-      // SPA fallback for static hosts without rewrites (GitHub Pages):
-      // serve the app shell for deep links so refreshing a route loads
-      // the app instead of a 404 page. Cloudflare Pages uses
-      // public/_redirects instead; this file is harmless there.
+      // SPA fallback for the legacy GitHub Pages build only: serve the
+      // app shell for deep links so refreshing a route loads the app
+      // instead of a 404 page. Cloudflare Pages (root base) must NOT get
+      // a 404.html: it would shadow public/_redirects and deep links
+      // would return the shell with a 404 status instead of 200.
       name: 'spa-404-fallback',
       closeBundle() {
-        copyFileSync(path.resolve(__dirname, 'dist/index.html'), path.resolve(__dirname, 'dist/404.html'));
+        if (basePath === '/dashboard/') {
+          copyFileSync(path.resolve(__dirname, 'dist/index.html'), path.resolve(__dirname, 'dist/404.html'));
+        }
       },
     },
   ],

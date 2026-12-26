@@ -81,7 +81,10 @@ Environment variables (optional; defaults already match production):
 
 Do **not** set `VITE_BASE_PATH` on Cloudflare: the app is served from the
 domain root. SPA deep links/refresh are handled by `public/_redirects`
-(`/* /index.html 200`), which Vite copies into `dist/`.
+(`/* /index.html 200`), which Vite copies into `dist/`. The root
+build deliberately emits no `dist/404.html` (that file is only for the
+legacy GitHub Pages build below); on Cloudflare it would shadow
+`_redirects` and deep links would return the shell with a 404 status.
 
 Custom domain: in the Pages project, Custom domains → Set up a custom
 domain → `dashboard.apishoky.tech`. If the `apishoky.tech` zone is in the
