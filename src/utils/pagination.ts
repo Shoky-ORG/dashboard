@@ -58,10 +58,14 @@ export function normalizePaginatedResponse<T>(data: any, meta?: any): PaginatedR
 
 // Some HTI directories expose only page and limit. Fetch further pages only when
 // an operation needs the entire matching set, such as a local directory search.
+const MAX_ALL_PAGES = 500;
+
 export async function allPages<T>(fetchPage: (page: number) => Promise<PaginatedResponse<T>>) {
   const first = await fetchPage(1);
   const rows = [...first.items];
-  for (let page = 2; page <= first.pagination.totalPages; page++) {
+  // Guard against a malformed/huge totalPages looping forever.
+  const lastPage = Math.min(first.pagination.totalPages, MAX_ALL_PAGES);
+  for (let page = 2; page <= lastPage; page++) {
     rows.push(...(await fetchPage(page)).items);
   }
   return rows;
@@ -69,5 +73,5 @@ export async function allPages<T>(fetchPage: (page: number) => Promise<Paginated
 
 export function pageOf<T>(rows: T[], page: number, limit: number): PaginatedResponse<T> {
   return {items: rows.slice((page - 1) * limit, page * limit),
-    pagination: {page, limit, total: rows.length, totalPages: Math.ceil(rows.length / limit)}};
+    pagination: {page, limit, total: rows.length, totalPages: Math.max(1, Math.ceil(rows.length / limit))}};
 }

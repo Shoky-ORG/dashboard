@@ -32,6 +32,18 @@ export const FileUploader: React.FC<FileUploaderProps> = ({
       return;
     }
 
+    // The accept attribute only filters the file picker; drag-and-drop
+    // bypasses it, so enforce the same allowlist here. The backend still
+    // re-validates by content (magic bytes) — this is fast feedback only.
+    if (accept && !accept.split(',').map(part => part.trim().toLowerCase()).some(part => {
+      if (part.startsWith('.')) return selectedFile.name.toLowerCase().endsWith(part);
+      if (part.endsWith('/*')) return selectedFile.type.startsWith(part.slice(0, -1));
+      return selectedFile.type === part;
+    })) {
+      setError(`This file type is not accepted here. Allowed: ${helperText}`);
+      return;
+    }
+
     onFileChange(selectedFile);
   };
 
@@ -65,7 +77,7 @@ export const FileUploader: React.FC<FileUploaderProps> = ({
             type="file"
             ref={fileInputRef}
             accept={accept}
-            onChange={(e) => handleFile(e.target.files?.[0])}
+            onChange={(e) => { handleFile(e.target.files?.[0]); e.target.value = ''; }}
             style={{ display: 'none' }}
           />
           <UploadCloud size={32} className="dropzone-icon" />
@@ -89,6 +101,7 @@ export const FileUploader: React.FC<FileUploaderProps> = ({
             type="button"
             className="file-remove-btn"
             onClick={() => onFileChange(null)}
+            aria-label={`Remove ${file.name}`}
             title="Remove file"
           >
             <X size={18} />
@@ -96,7 +109,7 @@ export const FileUploader: React.FC<FileUploaderProps> = ({
         </div>
       )}
 
-      {error && <span className="file-uploader-error">{error}</span>}
+      {error && <span className="file-uploader-error" role="alert">{error}</span>}
     </div>
   );
 };

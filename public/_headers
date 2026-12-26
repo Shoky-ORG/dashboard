@@ -1,0 +1,17 @@
+# Cloudflare Pages security headers (ignored by the legacy GitHub Pages build).
+# CSP notes: the app loads no external scripts/fonts; React inline style
+# attributes need style-src 'unsafe-inline'; avatars/material previews may
+# be https images; API calls go only to the production API origin (the dev
+# proxy is same-origin). Keep connect-src in sync with VITE_API_BASE_URL.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data: blob:; font-src 'self' data:; connect-src 'self' https://v1.apishoky.tech; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+
+# Hashed build assets are immutable; the HTML shell must revalidate so a
+# new deploy is picked up immediately.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

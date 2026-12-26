@@ -84,3 +84,14 @@ export function formatRelativeTime(value?: string | Date | null): string {
   if (days < 7) return `${days}d ago`;
   return formatDate(date);
 }
+
+/**
+ * Formats a Date as a `datetime-local` input value in local time.
+ * Using toISOString().slice(0, 16) instead would show UTC wall-clock time
+ * and shift the stored value by the timezone offset on every edit-save.
+ */
+export function toLocalDateTimeInputValue(date: Date): string {
+  if (Number.isNaN(date.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}

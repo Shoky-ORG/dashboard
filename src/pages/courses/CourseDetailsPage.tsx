@@ -6,6 +6,8 @@ import { chaptersApi, CreateChapterParams } from '@/api/chapters';
 import { materialsApi, CreateMaterialParams } from '@/api/materials';
 import { assignmentsApi, CreateAssignmentParams } from '@/api/assignments';
 import { allPages } from '@/utils/pagination';
+import { isValidHttpUrl, safeHttpUrl } from '@/utils/validation';
+import { toLocalDateTimeInputValue } from '@/utils/format';
 import { EnrollmentRow, enrollmentApi } from '@/api/enrollment';
 import { usersApi, AssignableTa } from '@/api/users';
 import {
@@ -120,16 +122,27 @@ export const CourseDetailsPage: React.FC = () => {
   const currentInstructorRole = safeInstructors.find((inst) => inst?.user_id === currentUser?.id)?.role_in_course;
 
   const fetchCourseData = useCallback(async () => {
-    if (!courseId) return;
+    if (!Number.isInteger(courseId) || courseId < 1) {
+      setError('Invalid course link. Please open the course from the course directory.');
+      setIsLoading(false);
+      return;
+    }
     setIsLoading(true);
     setError(null);
     try {
-      const [cData, instData, chapData, assignData] = await Promise.all([
-        coursesApi.getCourseById(courseId),
+      const cData = await coursesApi.getCourseById(courseId);
+      const [instResult, chapResult, assignResult] = await Promise.allSettled([
         instructorsApi.getInstructors(courseId),
         chaptersApi.getChapters(courseId),
         assignmentsApi.getAssignments(courseId),
       ]);
+      const failedSections: string[] = [];
+      const instData = instResult.status === 'fulfilled' ? instResult.value : (failedSections.push('instructors'), []);
+      const chapData = chapResult.status === 'fulfilled' ? chapResult.value : (failedSections.push('chapters'), []);
+      const assignData = assignResult.status === 'fulfilled' ? assignResult.value : (failedSections.push('assignments'), []);
+      if (failedSections.length) {
+        setToast({ message: `Could not load ${failedSections.join(', ')}. You may not have access, or the server returned an error.`, type: 'error' });
+      }
 
       const rawChapters = (Array.isArray(chapData) && chapData.length > 0)
         ? chapData
@@ -141,16 +154,20 @@ export const CourseDetailsPage: React.FC = () => {
       setAssignments(Array.isArray(assignData) ? assignData : []);
 
       // Load materials for chapters
-      const matMap: Record<number, Material[]> = {};
-      for (const chap of rawChapters) {
-        if (!chap?.id) continue;
-        matMap[chap.id] = await materialsApi.getMaterials(courseId, chap.id);
-      }
-      setChapterMaterials(matMap);
+      const matEntries = await Promise.all(rawChapters.filter(chap => chap?.id).map(async chap => {
+        try { return [chap.id, await materialsApi.getMaterials(courseId, chap.id)] as const; }
+        catch { return [chap.id, [] as Material[]] as const; }
+      }));
+      setChapterMaterials(Object.fromEntries(matEntries));
 
-      // Fetch enrolled students if permission allows
+      // Fetch enrolled students if permission allows; a roster failure must
+      // not blank the whole course workspace.
       if (can('students.view_course_students', { user: currentUser })) {
-        setStudents(await allPages(page => enrollmentApi.getCourseStudents(courseId, {page, limit: 50})));
+        try {
+          setStudents(await allPages(page => enrollmentApi.getCourseStudents(courseId, {page, limit: 50})));
+        } catch (rosterError) {
+          setToast({ message: `Could not load enrolled students: ${String(rosterError)}`, type: 'error' });
+        }
       }
     } catch (err: any) {
       setError(String(err));
@@ -249,8 +266,8 @@ export const CourseDetailsPage: React.FC = () => {
 
   const handleSaveChapter = async (e: React.FormEvent) => {
     e.preventDefault();
-    const num = Number(chapterOrder) || 1;
-    if (num < 1) {
+    const num = Number(chapterOrder);
+    if (!Number.isInteger(num) || num < 1) {
       setToast({ message: 'Chapter number must be a positive integer (1 or higher)', type: 'error' });
       return;
     }
@@ -342,6 +359,9 @@ export const CourseDetailsPage: React.FC = () => {
     if (!editingMaterial && materialType !== 'link' && !materialFile) {
       setToast({message:'Choose a material file to upload.',type:'error'}); return;
     }
+    if (materialType === 'link' && !isValidHttpUrl(materialLink)) {
+      setToast({message:'Enter a valid http(s) link for this material.',type:'error'}); return;
+    }
 
     setIsSubmitting(true);
     try {
@@ -413,7 +433,7 @@ export const CourseDetailsPage: React.FC = () => {
     setAssignmentTitle(item?.title || '');
     setAssignmentDesc(item?.description || '');
     setAssignmentLink(item?.external_form_link || '');
-    setAssignmentDueDate(item?.due_date ? new Date(item.due_date).toISOString().slice(0,16) : '');
+    setAssignmentDueDate(item?.due_date ? toLocalDateTimeInputValue(new Date(item.due_date)) : '');
     setAssignmentDeliveryMethod(item?.delivery_method || 'external_link');
     setAssignmentMaxScore(String(item?.max_grade ?? 100));
     setAssignmentFile(null);
@@ -422,7 +442,14 @@ export const CourseDetailsPage: React.FC = () => {
 
   const handleCreateAssignment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!assignmentTitle) return;
+    if (!assignmentTitle.trim()) return;
+    const maxGrade = Number(assignmentMaxScore);
+    if (!Number.isFinite(maxGrade) || maxGrade <= 0) {
+      setToast({ message: 'Maximum score must be a positive number.', type: 'error' }); return;
+    }
+    if (assignmentDeliveryMethod === 'external_link' && !isValidHttpUrl(assignmentLink)) {
+      setToast({ message: 'Enter a valid http(s) submission link.', type: 'error' }); return;
+    }
 
     const form = e.currentTarget as HTMLFormElement;
     const dueDateField = form.elements.namedItem('due_date') as HTMLInputElement | null;
@@ -434,7 +461,7 @@ export const CourseDetailsPage: React.FC = () => {
         title: assignmentTitle,
         description: assignmentDesc,
         due_date: dueDate,
-        max_grade: Number(assignmentMaxScore),
+        max_grade: maxGrade,
         delivery_method: assignmentDeliveryMethod,
         external_form_link: assignmentLink,
         file: assignmentFile,
@@ -705,7 +732,7 @@ export const CourseDetailsPage: React.FC = () => {
 
                       <PermissionGate action="chapters.update" context={{ownerId: chap.creator?.id ?? undefined}}>
                         <Button
-                          variant="ghost"
+                          aria-label="Edit chapter" variant="ghost"
                           size="sm"
                           leftIcon={<Edit2 size={14} />}
                           onClick={() => handleOpenEditChapterModal(chap)}
@@ -714,7 +741,7 @@ export const CourseDetailsPage: React.FC = () => {
 
                       <PermissionGate action="chapters.delete" context={{ownerId: chap.creator?.id ?? undefined}}>
                         <Button
-                          variant="danger"
+                          aria-label="Delete chapter" variant="danger"
                           size="sm"
                           leftIcon={<Trash2 size={14} />}
                           onClick={() => askForConfirmation('Delete chapter', 'Delete this chapter and its associated materials?', () => handleDeleteChapter(chap.id))}
@@ -738,13 +765,13 @@ export const CourseDetailsPage: React.FC = () => {
                             {mat.reference_title && <div className="material-desc">{mat.reference_title}</div>}
                             <div className="material-meta">
                               <Badge variant="secondary" size="sm">{(mat.material_type || mat.type || 'pdf').toUpperCase()}</Badge>
-                              {(mat.external_link || mat.reference_link) && (
-                                <a href={mat.external_link || mat.reference_link || undefined} target="_blank" rel="noreferrer" className="mat-link">
+                              {safeHttpUrl(mat.external_link || mat.reference_link) && (
+                                <a href={safeHttpUrl(mat.external_link || mat.reference_link)} target="_blank" rel="noreferrer" className="mat-link">
                                   <ExternalLink size={12} /> Open Link
                                 </a>
                               )}
-                              {(mat.file_url || mat.storage_url) && (
-                                <a href={mat.file_url || mat.storage_url} target="_blank" rel="noreferrer" className="mat-link">
+                              {safeHttpUrl(mat.file_url || mat.storage_url) && (
+                                <a href={safeHttpUrl(mat.file_url || mat.storage_url)} target="_blank" rel="noreferrer" className="mat-link">
                                   <Download size={12} /> Download File
                                 </a>
                               )}
@@ -819,15 +846,15 @@ export const CourseDetailsPage: React.FC = () => {
                       </div>
                     </div>
 
-                    {(assign.assignment_file_url || assign.external_form_link) && (
+                    {(safeHttpUrl(assign.assignment_file_url) || safeHttpUrl(assign.external_form_link)) && (
                       <div className="assign-links">
-                        {assign.assignment_file_url && (
-                          <a href={assign.assignment_file_url} target="_blank" rel="noreferrer" className="assign-attachment-link">
+                        {safeHttpUrl(assign.assignment_file_url) && (
+                          <a href={safeHttpUrl(assign.assignment_file_url)} target="_blank" rel="noreferrer" className="assign-attachment-link">
                             <Download size={14} /> Attachment File
                           </a>
                         )}
-                        {assign.external_form_link && (
-                          <a href={assign.external_form_link} target="_blank" rel="noreferrer" className="assign-attachment-link">
+                        {safeHttpUrl(assign.external_form_link) && (
+                          <a href={safeHttpUrl(assign.external_form_link)} target="_blank" rel="noreferrer" className="assign-attachment-link">
                             <ExternalLink size={14} /> External Link
                           </a>
                         )}
@@ -926,7 +953,7 @@ export const CourseDetailsPage: React.FC = () => {
           <Input
             label="Chapter Number (1, 2, 3...)"
             type="number"
-            min={1}
+            min={1} step={1}
             value={chapterOrder}
             onChange={(e) => setChapterOrder(e.target.value)}
             helperText="Must be a positive integer >= 1"
@@ -971,7 +998,9 @@ export const CourseDetailsPage: React.FC = () => {
           {materialType === 'link' ? (
             <Input label="External URL" type="url" placeholder="https://..." value={materialLink} onChange={(e) => setMaterialLink(e.target.value)} required />
           ) : (
-            !editingMaterial && <FileUploader label="Upload Material File" file={materialFile} onFileChange={setMaterialFile} />
+            !editingMaterial && <FileUploader label="Upload Material File" file={materialFile} onFileChange={setMaterialFile}
+              accept={materialType === 'pdf' ? '.pdf,application/pdf' : materialType === 'image' ? 'image/*' : '.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt'}
+              helperText={materialType === 'pdf' ? 'PDF up to 10MB' : materialType === 'image' ? 'Image up to 10MB' : 'PDF, Office document, or text file up to 10MB'} />
           )}
           <div className="modal-actions-right">
             <Button type="button" variant="outline" onClick={() => setIsMaterialModalOpen(false)}>Cancel</Button>
@@ -995,7 +1024,7 @@ export const CourseDetailsPage: React.FC = () => {
             onChange={(e) => setAssignmentDueDate(e.target.value)}
             onInput={(e) => setAssignmentDueDate(e.currentTarget.value)}
           />
-          <Input label="Maximum Score Points" type="number" value={assignmentMaxScore} onChange={(e) => setAssignmentMaxScore(e.target.value)} required />
+          <Input label="Maximum Score Points" type="number" min={1} step="any" value={assignmentMaxScore} onChange={(e) => setAssignmentMaxScore(e.target.value)} required />
           <div className="shoky-input-group">
             <label htmlFor="delivery-method" className="input-label">Delivery Method</label>
             <select id="delivery-method" className="shoky-input" value={assignmentDeliveryMethod} onChange={(e) => setAssignmentDeliveryMethod(e.target.value as DeliveryMethod)}>
@@ -1006,7 +1035,8 @@ export const CourseDetailsPage: React.FC = () => {
           {assignmentDeliveryMethod === 'external_link' && (
             <Input label="Submission Link" required type="url" placeholder="https://..." value={assignmentLink} onChange={(e) => setAssignmentLink(e.target.value)} />
           )}
-          <FileUploader label="Attach Assignment Prompt File (Optional)" file={assignmentFile} onFileChange={setAssignmentFile} />
+          <FileUploader label="Attach Assignment Prompt File (Optional)" file={assignmentFile} onFileChange={setAssignmentFile}
+            accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,image/*" helperText="PDF, image, or Office document up to 10MB" />
           <div className="modal-actions-right">
             <Button type="button" variant="outline" onClick={() => setIsAssignmentModalOpen(false)}>Cancel</Button>
             <Button type="submit" variant="primary" isLoading={isSubmitting}>Save assignment</Button>
