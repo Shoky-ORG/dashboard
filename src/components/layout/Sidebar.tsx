@@ -10,6 +10,7 @@ import {
   GraduationCap,
   Bell,
   UserCheck,
+  Smartphone,
   LogOut,
   X,
 } from 'lucide-react';
@@ -55,6 +56,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
       label: 'Notifications',
       icon: <Bell size={20} />,
       show: true,
+    },
+    {
+      to: '/settings/app-release',
+      label: 'App Release',
+      icon: <Smartphone size={20} />,
+      show: can('app_release.manage', { user }),
     },
     {
       to: '/profile',

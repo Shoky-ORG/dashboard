@@ -38,6 +38,8 @@ export type PermissionAction =
   | 'students.view_course_students'
   // Notifications
   | 'notifications.send'
+  // App Release (mobile version metadata)
+  | 'app_release.manage'
   // Dashboards
   | 'dashboard.super_admin'
   | 'dashboard.admin'
@@ -153,6 +155,10 @@ export function can(action: PermissionAction, context: PermissionContext = {}): 
     // ── NOTIFICATIONS ──────────────────────────────────────────────
     case 'notifications.send':
       return ['admin', 'doctor'].includes(role);
+
+    // ── APP RELEASE ────────────────────────────────────────────────
+    case 'app_release.manage':
+      return false; // Handled strictly by super_admin bypass
 
     // ── DASHBOARDS ─────────────────────────────────────────────────
     case 'dashboard.super_admin':

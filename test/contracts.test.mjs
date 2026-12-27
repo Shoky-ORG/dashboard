@@ -74,3 +74,33 @@ test('allPages stops at a sane page cap and pageOf reports at least one page', a
   assert.equal(rows.length, 500);
   assert.equal(lists.pageOf([], 1, 10).pagination.totalPages, 1);
 });
+
+test('app release management is super-admin only', () => {
+  for (const role of ['admin', 'doctor', 'ta', 'student']) {
+    assert.equal(permissions.can('app_release.manage', { user: { id: 2, role: { name: role } } }), false, role);
+  }
+  assert.equal(permissions.can('app_release.manage', { user: { id: 1, role: { name: 'super_admin' } } }), true);
+  assert.equal(permissions.can('app_release.manage', { user: null }), false);
+});
+
+test('app release form validation accepts a valid release and flags each bad field', () => {
+  const valid = { version: '1.2.0', versionCode: '12', downloadUrl: 'https://example.com/app.apk', mandatory: true, releaseNotes: 'Faster sync' };
+  assert.deepEqual(validation.validateAppReleaseForm(valid), {});
+  assert.deepEqual(validation.validateAppReleaseForm({ ...valid, version: '1.2' }), {});
+
+  const errors = validation.validateAppReleaseForm({
+    version: 'v1', versionCode: '0', downloadUrl: 'http://example.com/app.apk', mandatory: false, releaseNotes: '',
+  });
+  assert.ok(errors.version);
+  assert.ok(errors.versionCode);
+  assert.ok(errors.downloadUrl);
+  assert.ok(validation.validateAppReleaseForm({ ...valid, versionCode: '1.5' }).versionCode);
+  assert.ok(validation.validateAppReleaseForm({ ...valid, versionCode: '-3' }).versionCode);
+  assert.ok(validation.validateAppReleaseForm({ ...valid, downloadUrl: 'javascript:alert(1)' }).downloadUrl);
+  assert.ok(validation.validateAppReleaseForm({ ...valid, downloadUrl: 'not a url' }).downloadUrl);
+});
+
+test('release notes parse one trimmed note per non-empty line', () => {
+  assert.deepEqual(validation.parseReleaseNotes('  Fixed login \n\nNew courses\r\n  '), ['Fixed login', 'New courses']);
+  assert.deepEqual(validation.parseReleaseNotes(''), []);
+});

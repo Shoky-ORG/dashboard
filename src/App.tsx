@@ -39,6 +39,7 @@ const UsersListPage = lazyPage(() => import('@/pages/users/UsersListPage'), 'Use
 const StudentProfilesPage = lazyPage(() => import('@/pages/students/StudentProfilesPage'), 'StudentProfilesPage');
 const NotificationsPage = lazyPage(() => import('@/pages/notifications/NotificationsPage'), 'NotificationsPage');
 const ProfilePage = lazyPage(() => import('@/pages/profile/ProfilePage'), 'ProfilePage');
+const AppReleasePage = lazyPage(() => import('@/pages/settings/AppReleasePage'), 'AppReleasePage');
 
 export const App: React.FC = () => {
   return (
@@ -67,6 +68,7 @@ export const App: React.FC = () => {
             <Route path="/users" element={<ProtectedRoute action="users.view"><UsersListPage /></ProtectedRoute>} />
             <Route path="/student-profiles" element={<ProtectedRoute action="students.view_all_profiles"><StudentProfilesPage /></ProtectedRoute>} />
             <Route path="/notifications" element={<NotificationsPage />} />
+            <Route path="/settings/app-release" element={<ProtectedRoute action="app_release.manage"><AppReleasePage /></ProtectedRoute>} />
             <Route path="/profile" element={<ProfilePage />} />
           </Route>
 
